@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronosDP — Otimizador de Grade e Tarefas</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">DP</div>
+        <div>
+          <h1>ChronosDP</h1>
+          <p class="subtitle">Weighted Interval Scheduling · Otimizador de Grade</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div id="clockDisplay" class="clock-pill" aria-live="polite">--:--:--</div>
+        <button id="clearAllBtn" type="button" class="btn btn-ghost" title="Limpar todas as tarefas">
+          Limpar tudo
+        </button>
+      </div>
+    </header>
+
+    <!-- Task 2.3: Painel "Foco Agora" -->
+    <section id="focusSection" class="focus-card" aria-live="polite">
+      <!-- Renderizado dinamicamente via src/ui.ts -->
+    </section>
+
+    <!-- Grid Principal: Formulário (Esq) + Listas Comparativas (Dir) -->
+    <main class="main-grid">
+      <!-- Task 2.2: Formulário de Adição / Edição -->
+      <aside class="panel form-panel" aria-labelledby="formTitle">
+        <div class="panel-header">
+          <h2 id="formTitle">Nova Tarefa</h2>
+          <button id="cancelEditBtn" type="button" class="btn btn-sm btn-ghost hidden">
+            Cancelar edição
+          </button>
+        </div>
+
+        <form id="taskForm" novalidate>
+          <input type="hidden" id="editingTaskId" />
+
+          <div class="field">
+            <label for="taskTitle">Título da atividade</label>
+            <input
+              id="taskTitle"
+              name="title"
+              type="text"
+              placeholder="Ex.: Revisar Programação Dinâmica"
+              maxlength="80"
+              required
+            />
+          </div>
+
+          <div class="time-row">
+            <div class="field">
+              <label for="startTime">Início</label>
+              <input id="startTime" name="startTime" type="time" required />
+            </div>
+
+            <div class="field">
+              <label for="endTime">Término</label>
+              <input id="endTime" name="endTime" type="time" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label" id="weightLabel">Peso de prioridade (1 = menor, 5 = maior)</span>
+            <div class="weight-selector" role="radiogroup" aria-labelledby="weightLabel">
+              <button type="button" class="weight-btn" data-weight="1" aria-pressed="false">1</button>
+              <button type="button" class="weight-btn" data-weight="2" aria-pressed="false">2</button>
+              <button type="button" class="weight-btn active" data-weight="3" aria-pressed="true">3</button>
+              <button type="button" class="weight-btn" data-weight="4" aria-pressed="false">4</button>
+              <button type="button" class="weight-btn" data-weight="5" aria-pressed="false">5</button>
+            </div>
+            <input type="hidden" id="taskWeight" name="weight" value="3" />
+          </div>
+
+          <div id="formError" class="form-error hidden" role="alert"></div>
+
+          <button id="submitTaskBtn" type="submit" class="btn btn-primary btn-full">
+            Adicionar à grade
+          </button>
+        </form>
+      </aside>
+
+      <!-- Task 2.4: Listas Comparativas -->
+      <div class="lists-column">
+        <!-- Grade Ótima -->
+        <section class="panel" aria-labelledby="optimalTitle">
+          <div class="panel-header">
+            <div>
+              <h2 id="optimalTitle">Grade Ótima (Selecionadas)</h2>
+              <p class="panel-caption">Subconjunto sem conflitos de maior pontuação</p>
+            </div>
+            <div class="score-badge" id="optimalScoreBadge">Pontuação total: 0</div>
+          </div>
+          <div id="optimalList" class="task-list"></div>
+        </section>
+
+        <!-- Tarefas Conflitantes / Descartadas -->
+        <section class="panel" aria-labelledby="rejectedTitle">
+          <div class="panel-header">
+            <div>
+              <h2 id="rejectedTitle">Conflitantes (Descartadas)</h2>
+              <p class="panel-caption">Sobrepõem-se a escolhas de maior peso total</p>
+            </div>
+            <span class="count-pill" id="rejectedCountBadge">0 tarefas</span>
+          </div>
+          <div id="rejectedList" class="task-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Caso compile para ./dist, ajuste o src para "./dist/app.js" conforme seu tsconfig.json -->
+  <script type="module" src="./dist/app.js"></script>
+</body>
+</html>
