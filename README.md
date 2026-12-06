@@ -36,23 +36,26 @@ Dado um conjunto de $n$ intervalos $I = \{1, 2, \dots, n\}$, onde cada intervalo
 
 ## 🛠️ Stack Tecnológica
 
-* **Estrutura & Estilo:** HTML5 Semântico + CSS3 Moderno (Variáveis CSS, Flexbox/Grid, Dark Mode) ou Tailwind CSS.
-* **Lógica & Algoritmo:** TypeScript puro modularizado (`ES Modules`).
-* **Persistência:** `localStorage` do navegador + funcionalidade de Exportar/Importar backup em `.json`.
-* **Visualização:** Timeline interativa em CSS Grid/Canvas + inspetor visual da tabela $DP[]$.
+- **Estrutura & Estilo:** HTML5 Semântico + CSS3 Moderno (Variáveis CSS, Flexbox/Grid, Dark Mode) ou Tailwind CSS.
+- **Lógica & Algoritmo:** TypeScript puro modularizado (`ES Modules`).
+- **Persistência:** `localStorage` do navegador + funcionalidade de Exportar/Importar backup em `.json`.
+- **Visualização:** Timeline interativa em CSS Grid/Canvas + inspetor visual da tabela $DP[]$.
 
 ---
 
-## 📁 Estrutura Sugerida de Pastas
+## 📁 Estrutura de Pastas
 
 ```text
 chronos-dp/
 ├── index.html              # Estrutura principal da interface
+├── tsconfig.json           # Configuração do compilador TypeScript
 ├── css/
 │   └── styles.css          # Design system, temas, cards e timeline
-├── ts/
-│   ├── app.ts              # Controlador principal e eventos da UI
+├── src/
+│   ├── app.ts              # Controlador principal, validação e eventos da UI
+│   ├── types.ts            # Definições de tipos e interfaces da aplicação
+│   ├── ui.ts               # Renderização do card de foco, formulário e listas
 │   ├── scheduler.ts        # Implementação do Weighted Interval Scheduling + Traceback
-│   ├── storage.ts          # Persistência no localStorage e Import/Export JSON
-│   └── ui.ts               # Renderização dos cards, timeline e tabela DP
+│   └── storage.ts          # Persistência no localStorage e Import/Export JSON
+├── dist/                   # Arquivos JavaScript compilados pelo tsc (gerado na build)
 └── README.md               # Documentação do projeto
