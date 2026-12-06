@@ -8,8 +8,8 @@ Aplicação web moderna para planejamento de atividades com resolução automát
 
 | Nome Completo | Matrícula |
 | :--- | :--- |
-| **[Carlos Henrique de Paiva Munis]** | `[221022480]` |
-| **[Vinícius Araújo Oliveira]** | `[241025425]` |
+| **Carlos Henrique de Paiva Munis** | `221022480` |
+| **Vinícius Araújo Oliveira** | `241025425` |
 
 ---
 
@@ -34,7 +34,7 @@ Dado um conjunto de $n$ intervalos $I = \{1, 2, \dots, n\}$, onde cada intervalo
 
 ---
 
-## 🛠️ Stack Tecnológica (Opção A — Web App Autocontido)
+## 🛠️ Stack Tecnológica
 
 * **Estrutura & Estilo:** HTML5 Semântico + CSS3 Moderno (Variáveis CSS, Flexbox/Grid, Dark Mode) ou Tailwind CSS.
 * **Lógica & Algoritmo:** TypeScript puro modularizado (`ES Modules`).
