@@ -16,6 +16,7 @@ import {
   UIElements,
   updateClearAllButton,
 } from "./ui.js";
+import { createSampleScenarioTasks } from "./datasets.js";
 import { CompletionFilter, FocusState, PriorityWeight, ScheduleResult, Task, TaskFilterState } from "./types.js";
 import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
 import { loadTasksFromStorage, saveTasksToStorage } from "./storage.js";
@@ -155,6 +156,11 @@ class ChronosApp {
       this.notify("Todas as tarefas foram removidas.");
     });
 
+    // Cenário de teste (Task 3.2)
+    this.ui.loadSampleBtn.addEventListener("click", () => {
+      this.loadSampleScenario();
+    });
+
     // Filtros da Grade Ótima (Task 4.2)
     this.ui.statusFilterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -280,6 +286,11 @@ class ChronosApp {
 
       if (target.classList.contains("focus-new-task-btn")) {
         this.focusTaskForm();
+        return;
+      }
+
+      if (target.classList.contains("load-sample-empty-btn")) {
+        this.loadSampleScenario();
         return;
       }
 
@@ -423,6 +434,17 @@ class ChronosApp {
     this.tasks = nextTasks;
     saveTasksToStorage(this.tasks);
     this.refreshView();
+  }
+
+  private loadSampleScenario(): void {
+    const sampleTasks = createSampleScenarioTasks();
+    this.quickEditTaskId = null;
+    this.quickEditError = null;
+    this.filter = { status: "all", weight: 0 };
+    this.resetClearAllConfirmation();
+    resetFormMode(this.ui);
+    this.commitTasks(sampleTasks);
+    this.notify(`Cenário de teste carregado (${sampleTasks.length} tarefas).`);
   }
 
   private focusTaskForm(): void {

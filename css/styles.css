@@ -551,6 +551,31 @@ input[type="time"]:focus {
   max-width: 420px;
 }
 
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.panel-divider {
+  height: 1px;
+  background: rgba(36, 48, 71, 0.75);
+  margin: 2px 0;
+}
+
+.data-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.data-tools-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .task-item {
   background: var(--bg-panel-elevated);
   border: 1px solid var(--border);

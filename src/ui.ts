@@ -31,6 +31,7 @@ export interface UIElements {
   weightButtons: HTMLButtonElement[];
   formError: HTMLElement;
   submitTaskBtn: HTMLButtonElement;
+  loadSampleBtn: HTMLButtonElement;
   optimalCompletionBadge: HTMLElement;
   optimalScoreBadge: HTMLElement;
   statusFilterButtons: HTMLButtonElement[];
@@ -77,6 +78,7 @@ export function getUIElements(): UIElements {
     weightButtons: Array.from(document.querySelectorAll<HTMLButtonElement>(".weight-btn")),
     formError: queryElement<HTMLElement>("#formError"),
     submitTaskBtn: queryElement<HTMLButtonElement>("#submitTaskBtn"),
+    loadSampleBtn: queryElement<HTMLButtonElement>("#loadSampleBtn"),
     optimalCompletionBadge: queryElement<HTMLElement>("#optimalCompletionBadge"),
     optimalScoreBadge: queryElement<HTMLElement>("#optimalScoreBadge"),
     statusFilterButtons: Array.from(
@@ -259,9 +261,14 @@ export function renderScheduleLists(
         <p class="empty-state-desc">
           Adicione tarefas com horário de início, término e peso de 1 a 5 para calcular automaticamente a melhor combinação sem conflitos.
         </p>
-        <button type="button" class="btn btn-sm btn-secondary focus-new-task-btn">
-          Cadastrar primeira tarefa
-        </button>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-sm btn-secondary focus-new-task-btn">
+            Cadastrar primeira tarefa
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost load-sample-empty-btn">
+            Carregar cenário teste
+          </button>
+        </div>
       </div>
     `;
   } else if (visibleOptimalTasks.length === 0) {
