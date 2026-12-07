@@ -41,6 +41,18 @@ export interface ScheduleResult {
   pArray: number[];
 }
 
+export interface DpInspectionStep {
+  index: number;
+  task: Task;
+  predecessorIndex: number;
+  predecessorTask: Task | null;
+  includeValue: number;
+  excludeValue: number;
+  dpValue: number;
+  decision: "include" | "exclude";
+  inOptimalSolution: boolean;
+}
+
 export type FocusMode = "in_progress" | "upcoming" | "high_weight_fallback" | "empty";
 
 export interface FocusState {

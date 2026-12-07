@@ -1,7 +1,8 @@
-import { FocusState, PriorityWeight, ScheduleResult, Task } from "./types.js";
+import { DpInspectionStep, FocusState, PriorityWeight, ScheduleResult, Task } from "./types.js";
 
 export interface UIElements {
   clockDisplay: HTMLElement;
+  inspectDpBtn: HTMLButtonElement;
   clearAllBtn: HTMLButtonElement;
   focusSection: HTMLElement;
   formTitle: HTMLElement;
@@ -19,6 +20,17 @@ export interface UIElements {
   rejectedCountBadge: HTMLElement;
   optimalList: HTMLElement;
   rejectedList: HTMLElement;
+  dpModalBackdrop: HTMLElement;
+  dpModal: HTMLElement;
+  closeDpModalBtn: HTMLButtonElement;
+  dpStepResetBtn: HTMLButtonElement;
+  dpStepPrevBtn: HTMLButtonElement;
+  dpStepNextBtn: HTMLButtonElement;
+  dpStepAllBtn: HTMLButtonElement;
+  dpStepIndicator: HTMLElement;
+  dpFormulaBox: HTMLElement;
+  dpTableContainer: HTMLElement;
+  dpTracebackSummary: HTMLElement;
 }
 
 function queryElement<T extends HTMLElement>(selector: string): T {
@@ -32,6 +44,7 @@ function queryElement<T extends HTMLElement>(selector: string): T {
 export function getUIElements(): UIElements {
   return {
     clockDisplay: queryElement<HTMLElement>("#clockDisplay"),
+    inspectDpBtn: queryElement<HTMLButtonElement>("#inspectDpBtn"),
     clearAllBtn: queryElement<HTMLButtonElement>("#clearAllBtn"),
     focusSection: queryElement<HTMLElement>("#focusSection"),
     formTitle: queryElement<HTMLElement>("#formTitle"),
@@ -49,6 +62,17 @@ export function getUIElements(): UIElements {
     rejectedCountBadge: queryElement<HTMLElement>("#rejectedCountBadge"),
     optimalList: queryElement<HTMLElement>("#optimalList"),
     rejectedList: queryElement<HTMLElement>("#rejectedList"),
+    dpModalBackdrop: queryElement<HTMLElement>("#dpModalBackdrop"),
+    dpModal: queryElement<HTMLElement>("#dpModal"),
+    closeDpModalBtn: queryElement<HTMLButtonElement>("#closeDpModalBtn"),
+    dpStepResetBtn: queryElement<HTMLButtonElement>("#dpStepResetBtn"),
+    dpStepPrevBtn: queryElement<HTMLButtonElement>("#dpStepPrevBtn"),
+    dpStepNextBtn: queryElement<HTMLButtonElement>("#dpStepNextBtn"),
+    dpStepAllBtn: queryElement<HTMLButtonElement>("#dpStepAllBtn"),
+    dpStepIndicator: queryElement<HTMLElement>("#dpStepIndicator"),
+    dpFormulaBox: queryElement<HTMLElement>("#dpFormulaBox"),
+    dpTableContainer: queryElement<HTMLElement>("#dpTableContainer"),
+    dpTracebackSummary: queryElement<HTMLElement>("#dpTracebackSummary"),
   };
 }
 
@@ -213,6 +237,176 @@ export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): v
         `;
       })
       .join("");
+  }
+}
+
+export function setDpModalOpen(ui: UIElements, isOpen: boolean): void {
+  ui.dpModalBackdrop.classList.toggle("hidden", !isOpen);
+  document.body.style.overflow = isOpen ? "hidden" : "";
+  if (isOpen) {
+    ui.dpModal.focus();
+  }
+}
+
+export function renderDpInspector(
+  ui: UIElements,
+  schedule: ScheduleResult,
+  steps: readonly DpInspectionStep[],
+  activeStep: number
+): void {
+  const total = steps.length;
+  const clampedStep = Math.max(0, Math.min(activeStep, total));
+
+  ui.dpStepIndicator.textContent = `Passo ${clampedStep} de ${total}`;
+  ui.dpStepResetBtn.disabled = total === 0 || clampedStep === 0;
+  ui.dpStepPrevBtn.disabled = total === 0 || clampedStep === 0;
+  ui.dpStepNextBtn.disabled = total === 0 || clampedStep === total;
+  ui.dpStepAllBtn.disabled = total === 0 || clampedStep === total;
+
+  if (total === 0) {
+    ui.dpFormulaBox.innerHTML = `
+      <strong>Caso base:</strong>
+      <span class="dp-formula-code">DP[0] = 0</span>
+    `;
+    ui.dpTableContainer.innerHTML = `
+      <div class="empty-state">
+        Cadastre ao menos uma tarefa na grade para inspecionar a ordenação, os valores de p(j) e o preenchimento passo a passo de DP[j].
+      </div>
+    `;
+    ui.dpTracebackSummary.innerHTML = `
+      <span>Adicione atividades para visualizar o caminho de reconstrução (<em>traceback</em>).</span>
+    `;
+    return;
+  }
+
+  const currentStep = clampedStep > 0 ? steps[clampedStep - 1] : null;
+  const highlightedPredecessor = currentStep ? currentStep.predecessorIndex : -1;
+
+  if (!currentStep) {
+    ui.dpFormulaBox.innerHTML = `
+      <strong>Inicialização (Caso base j = 0):</strong>
+      <span class="dp-formula-code">DP[0] = 0 · Avance com "Próximo passo" ou seta → para preencher DP[1..${total}].</span>
+    `;
+  } else {
+    const predDp = schedule.dpTable[currentStep.predecessorIndex] ?? 0;
+    const chosenLabel =
+      currentStep.decision === "include"
+        ? `Incluir "${escapeHtml(currentStep.task.title)}" (${currentStep.includeValue} ≥ ${currentStep.excludeValue})`
+        : `Manter DP[${currentStep.index - 1}] (${currentStep.excludeValue} > ${currentStep.includeValue})`;
+
+    ui.dpFormulaBox.innerHTML = `
+      <strong>Passo j = ${currentStep.index} — ${escapeHtml(currentStep.task.title)} (${currentStep.task.startTime}–${currentStep.task.endTime}):</strong>
+      <span class="dp-formula-code">
+        DP[${currentStep.index}] = max(w${currentStep.index} + DP[p(${currentStep.index})], DP[${currentStep.index - 1}])
+        = max(${currentStep.task.weight} + DP[${currentStep.predecessorIndex}], ${currentStep.excludeValue})
+        = max(${currentStep.task.weight} + ${predDp}, ${currentStep.excludeValue})
+        = ${currentStep.dpValue}
+      </span>
+      <span class="panel-caption">Decisão local: ${chosenLabel}</span>
+    `;
+  }
+
+  const baseRowClass =
+    clampedStep === 0 ? "is-current" : highlightedPredecessor === 0 ? "is-predecessor" : "";
+
+  const rowsHtml = steps
+    .map((step) => {
+      const isComputed = step.index <= clampedStep;
+      const isCurrent = step.index === clampedStep;
+      const isPredecessor = step.index === highlightedPredecessor;
+      const rowClasses = [
+        isCurrent ? "is-current" : "",
+        isPredecessor ? "is-predecessor" : "",
+        !isComputed ? "is-future" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const predecessorLabel =
+        step.predecessorIndex === 0
+          ? "0 (nenhum)"
+          : `${step.predecessorIndex} (${escapeHtml(step.predecessorTask?.title ?? "")})`;
+
+      const predDp = schedule.dpTable[step.predecessorIndex] ?? 0;
+      const includeExpr = isComputed ? `${step.task.weight} + ${predDp} = ${step.includeValue}` : "—";
+      const excludeExpr = isComputed ? `${step.excludeValue}` : "—";
+      const dpExpr = isComputed ? `<strong>${step.dpValue}</strong>` : "—";
+
+      let statusHtml = `<span class="dp-status-pill pending">Aguardando</span>`;
+      if (clampedStep === total) {
+        statusHtml = step.inOptimalSolution
+          ? `<span class="dp-status-pill selected">Selecionada</span>`
+          : `<span class="dp-status-pill discarded">Descartada</span>`;
+      } else if (isComputed) {
+        statusHtml =
+          step.decision === "include"
+            ? `<span class="dp-status-pill selected">Inclui (local)</span>`
+            : `<span class="dp-status-pill pending">Mantém DP[${step.index - 1}]</span>`;
+      }
+
+      return `
+        <tr class="${rowClasses}">
+          <td>${step.index}</td>
+          <td class="dp-cell-title" title="${escapeHtml(step.task.title)}">${escapeHtml(step.task.title)}</td>
+          <td>${step.task.startTime} – ${step.task.endTime}</td>
+          <td><span class="weight-badge w-${step.task.weight}">${step.task.weight}</span></td>
+          <td>${predecessorLabel}</td>
+          <td>${includeExpr}</td>
+          <td>${excludeExpr}</td>
+          <td>${dpExpr}</td>
+          <td>${statusHtml}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  ui.dpTableContainer.innerHTML = `
+    <table class="dp-table">
+      <thead>
+        <tr>
+          <th>j</th>
+          <th>Tarefa (ordenada por término)</th>
+          <th>Intervalo</th>
+          <th>wⱼ</th>
+          <th>p(j)</th>
+          <th>wⱼ + DP[p(j)]</th>
+          <th>DP[j − 1]</th>
+          <th>DP[j]</th>
+          <th>Traceback</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="${baseRowClass}">
+          <td>0</td>
+          <td><em>Caso base (vazio)</em></td>
+          <td>—</td>
+          <td>—</td>
+          <td>0</td>
+          <td>—</td>
+          <td>—</td>
+          <td><strong>0</strong></td>
+          <td><span class="dp-status-pill pending">Base</span></td>
+        </tr>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  if (clampedStep < total) {
+    ui.dpTracebackSummary.innerHTML = `
+      <span>
+        Conclua o preenchimento até <strong>j = ${total}</strong> (ou clique em <strong>Ver tudo</strong>) para exibir a reconstrução completa da Grade Ótima.
+      </span>
+    `;
+  } else {
+    const selectedSummary = schedule.selectedTasks
+      .map((t) => `${escapeHtml(t.title)} (${t.startTime}–${t.endTime}, w=${t.weight})`)
+      .join(" → ");
+
+    ui.dpTracebackSummary.innerHTML = `
+      <div><strong>Reconstrução (Traceback de j = ${total} até 0):</strong> pontuação ótima <strong>DP[${total}] = ${schedule.maxWeight}</strong></div>
+      <div>Grade Ótima: ${selectedSummary || "Nenhuma tarefa selecionada"}</div>
+    `;
   }
 }
 

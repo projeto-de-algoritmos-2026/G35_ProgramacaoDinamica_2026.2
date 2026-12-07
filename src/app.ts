@@ -3,15 +3,17 @@ import {
   getUIElements,
   populateFormForEdit,
   renderClock,
+  renderDpInspector,
   renderFocusCard,
   renderScheduleLists,
   resetFormMode,
+  setDpModalOpen,
   setSelectedWeight,
   showFormError,
   UIElements,
 } from "./ui.js";
 import { FocusState, ScheduleResult, Task } from "./types.js";
-import { solveWeightedIntervalScheduling } from "./scheduler.js";
+import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
 import { isValidTimeString, isValidWeight, timeToMinutes } from "./time.js";
 
 function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date): FocusState {
@@ -84,6 +86,9 @@ function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date
 class ChronosApp {
   private tasks: Task[] = [];
   private ui: UIElements;
+  private isDpInspectorOpen = false;
+  private dpActiveStep = 0;
+  private lastSchedule: ScheduleResult = solveWeightedIntervalScheduling([]);
 
   constructor() {
     this.ui = getUIElements();
@@ -122,6 +127,58 @@ class ChronosApp {
       this.tasks = [];
       resetFormMode(this.ui);
       this.refreshView();
+    });
+
+    // Modal / Drawer "Inspecionar Tabela DP" (Task 4.1)
+    this.ui.inspectDpBtn.addEventListener("click", () => {
+      this.openDpInspector();
+    });
+
+    this.ui.closeDpModalBtn.addEventListener("click", () => {
+      this.closeDpInspector();
+    });
+
+    this.ui.dpModalBackdrop.addEventListener("click", (event) => {
+      if (event.target === this.ui.dpModalBackdrop) {
+        this.closeDpInspector();
+      }
+    });
+
+    this.ui.dpStepResetBtn.addEventListener("click", () => {
+      this.dpActiveStep = 0;
+      this.renderDpInspectorView();
+    });
+
+    this.ui.dpStepPrevBtn.addEventListener("click", () => {
+      this.dpActiveStep = Math.max(0, this.dpActiveStep - 1);
+      this.renderDpInspectorView();
+    });
+
+    this.ui.dpStepNextBtn.addEventListener("click", () => {
+      this.dpActiveStep = Math.min(this.lastSchedule.sortedTasks.length, this.dpActiveStep + 1);
+      this.renderDpInspectorView();
+    });
+
+    this.ui.dpStepAllBtn.addEventListener("click", () => {
+      this.dpActiveStep = this.lastSchedule.sortedTasks.length;
+      this.renderDpInspectorView();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (!this.isDpInspectorOpen) return;
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeDpInspector();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        this.dpActiveStep = Math.min(this.lastSchedule.sortedTasks.length, this.dpActiveStep + 1);
+        this.renderDpInspectorView();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        this.dpActiveStep = Math.max(0, this.dpActiveStep - 1);
+        this.renderDpInspectorView();
+      }
     });
 
     // Delegação de eventos nas listas (concluir, editar, excluir)
@@ -215,19 +272,41 @@ class ChronosApp {
     this.refreshView();
   }
 
+  private openDpInspector(): void {
+    this.isDpInspectorOpen = true;
+    this.dpActiveStep = this.lastSchedule.sortedTasks.length;
+    setDpModalOpen(this.ui, true);
+    this.renderDpInspectorView();
+  }
+
+  private closeDpInspector(): void {
+    this.isDpInspectorOpen = false;
+    setDpModalOpen(this.ui, false);
+    this.ui.inspectDpBtn.focus();
+  }
+
+  private renderDpInspectorView(): void {
+    const steps = buildDpInspectionSteps(this.lastSchedule);
+    this.dpActiveStep = Math.max(0, Math.min(this.dpActiveStep, steps.length));
+    renderDpInspector(this.ui, this.lastSchedule, steps, this.dpActiveStep);
+  }
+
   private refreshFocusOnly(): void {
-    const schedule = solveWeightedIntervalScheduling(this.tasks);
-    const focus = computeFocusState(schedule, this.tasks, new Date());
+    const focus = computeFocusState(this.lastSchedule, this.tasks, new Date());
     renderFocusCard(this.ui, focus);
   }
 
   private refreshView(): void {
     const now = new Date();
     renderClock(this.ui, now);
-    const schedule = solveWeightedIntervalScheduling(this.tasks);
-    const focus = computeFocusState(schedule, this.tasks, now);
+    this.lastSchedule = solveWeightedIntervalScheduling(this.tasks);
+    const focus = computeFocusState(this.lastSchedule, this.tasks, now);
     renderFocusCard(this.ui, focus);
-    renderScheduleLists(this.ui, schedule);
+    renderScheduleLists(this.ui, this.lastSchedule);
+
+    if (this.isDpInspectorOpen) {
+      this.renderDpInspectorView();
+    }
   }
 }
 

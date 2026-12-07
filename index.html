@@ -20,6 +20,14 @@
 
       <div class="topbar-meta">
         <div id="clockDisplay" class="clock-pill" aria-live="polite">--:--:--</div>
+        <button
+          id="inspectDpBtn"
+          type="button"
+          class="btn btn-secondary"
+          title="Abrir inspetor didático da tabela DP (atalho: D)"
+        >
+          Inspecionar Tabela DP
+        </button>
         <button id="clearAllBtn" type="button" class="btn btn-ghost" title="Limpar todas as tarefas">
           Limpar tudo
         </button>
@@ -116,6 +124,52 @@
         </section>
       </div>
     </main>
+  </div>
+
+  <!-- Task 4.1: Modal/Drawer "Inspecionar Tabela DP" -->
+  <div id="dpModalBackdrop" class="modal-backdrop hidden" role="presentation">
+    <section
+      id="dpModal"
+      class="dp-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dpModalTitle"
+      aria-describedby="dpModalDesc"
+      tabindex="-1"
+    >
+      <header class="dp-drawer-header">
+        <div>
+          <h2 id="dpModalTitle">Inspetor da Tabela DP</h2>
+          <p id="dpModalDesc" class="panel-caption">
+            Weighted Interval Scheduling · DP[j] = max(wⱼ + DP[p(j)], DP[j − 1])
+          </p>
+        </div>
+        <button
+          id="closeDpModalBtn"
+          type="button"
+          class="btn btn-sm btn-ghost"
+          aria-label="Fechar inspetor da tabela DP"
+        >
+          Fechar (Esc)
+        </button>
+      </header>
+
+      <div class="dp-controls">
+        <div class="dp-step-buttons">
+          <button id="dpStepResetBtn" type="button" class="btn btn-sm btn-ghost">Reiniciar</button>
+          <button id="dpStepPrevBtn" type="button" class="btn btn-sm btn-ghost">Anterior</button>
+          <button id="dpStepNextBtn" type="button" class="btn btn-sm btn-primary">Próximo passo</button>
+          <button id="dpStepAllBtn" type="button" class="btn btn-sm btn-ghost">Ver tudo</button>
+        </div>
+        <span id="dpStepIndicator" class="count-pill" aria-live="polite">Passo 0 de 0</span>
+      </div>
+
+      <div id="dpFormulaBox" class="dp-formula-box" aria-live="polite"></div>
+
+      <div id="dpTableContainer" class="dp-table-scroll"></div>
+
+      <footer id="dpTracebackSummary" class="dp-traceback-summary"></footer>
+    </section>
   </div>
 
   <!-- Caso compile para ./dist, ajuste o src para "./dist/app.js" conforme seu tsconfig.json -->

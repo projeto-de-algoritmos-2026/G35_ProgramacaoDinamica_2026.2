@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildDpInspectionSteps,
   computeCompatiblePredecessors,
   computeDpTable,
   prepareSortedIntervals,
@@ -329,5 +330,51 @@ describe("Weighted Interval Scheduling — Otimização DP vs Guloso e Invariant
         }
       }
     }
+  });
+});
+
+describe("Passos didáticos do Inspetor DP (buildDpInspectionSteps)", () => {
+  it("retorna lista vazia para agendamento vazio", () => {
+    const schedule = solveWeightedIntervalScheduling([]);
+    assert.deepEqual(buildDpInspectionSteps(schedule), []);
+  });
+
+  it("gera todos os valores de p(j), inclusão, exclusão, DP[j] e traceback", () => {
+    const tasks = [
+      makeTask("6", "14:00", "17:00", 1),
+      makeTask("4", "11:00", "15:00", 5),
+      makeTask("2", "09:00", "12:00", 4),
+      makeTask("5", "13:00", "16:00", 2),
+      makeTask("1", "08:00", "10:00", 2),
+      makeTask("3", "10:00", "13:00", 4),
+    ];
+
+    const schedule = solveWeightedIntervalScheduling(tasks);
+    const steps = buildDpInspectionSteps(schedule);
+
+    assert.equal(steps.length, 6);
+    assert.deepEqual(
+      steps.map((s) => ({
+        j: s.index,
+        id: s.task.id,
+        p: s.predecessorIndex,
+        inc: s.includeValue,
+        exc: s.excludeValue,
+        dp: s.dpValue,
+        decision: s.decision,
+        optimal: s.inOptimalSolution,
+      })),
+      [
+        { j: 1, id: "1", p: 0, inc: 2, exc: 0, dp: 2, decision: "include", optimal: true },
+        { j: 2, id: "2", p: 0, inc: 4, exc: 2, dp: 4, decision: "include", optimal: false },
+        { j: 3, id: "3", p: 1, inc: 6, exc: 4, dp: 6, decision: "include", optimal: true },
+        { j: 4, id: "4", p: 1, inc: 7, exc: 6, dp: 7, decision: "include", optimal: false },
+        { j: 5, id: "5", p: 3, inc: 8, exc: 7, dp: 8, decision: "include", optimal: true },
+        { j: 6, id: "6", p: 3, inc: 7, exc: 8, dp: 8, decision: "exclude", optimal: false },
+      ]
+    );
+    assert.equal(steps[0].predecessorTask, null);
+    assert.equal(steps[2].predecessorTask?.id, "1");
+    assert.equal(steps[4].predecessorTask?.id, "3");
   });
 });

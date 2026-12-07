@@ -1,5 +1,11 @@
 import { isValidWeight, timeToMinutes } from "./time.js";
-import { RejectedTaskInfo, ScheduledInterval, ScheduleResult, Task } from "./types.js";
+import {
+  DpInspectionStep,
+  RejectedTaskInfo,
+  ScheduledInterval,
+  ScheduleResult,
+  Task,
+} from "./types.js";
 
 /**
  * Converte tarefas em intervalos com tempos em minutos, valida invariantes
@@ -191,4 +197,34 @@ export function solveWeightedIntervalScheduling(tasks: readonly Task[]): Schedul
     dpTable,
     pArray,
   };
+}
+
+/**
+ * Constrói os passos didáticos da tabela DP (j = 1..n) a partir do resultado
+ * do agendamento, detalhando p(j), inclusão, exclusão, decisão local e traceback.
+ */
+export function buildDpInspectionSteps(schedule: ScheduleResult): DpInspectionStep[] {
+  const selectedIds = new Set(schedule.selectedTasks.map((task) => task.id));
+
+  return schedule.sortedTasks.map((task, idx) => {
+    const j = idx + 1;
+    const predecessorIndex = schedule.pArray[j] ?? 0;
+    const predecessorTask =
+      predecessorIndex > 0 ? (schedule.sortedTasks[predecessorIndex - 1] ?? null) : null;
+    const includeValue = task.weight + (schedule.dpTable[predecessorIndex] ?? 0);
+    const excludeValue = schedule.dpTable[j - 1] ?? 0;
+    const dpValue = schedule.dpTable[j] ?? Math.max(includeValue, excludeValue);
+
+    return {
+      index: j,
+      task,
+      predecessorIndex,
+      predecessorTask,
+      includeValue,
+      excludeValue,
+      dpValue,
+      decision: includeValue >= excludeValue ? "include" : "exclude",
+      inOptimalSolution: selectedIds.has(task.id),
+    };
+  });
 }
