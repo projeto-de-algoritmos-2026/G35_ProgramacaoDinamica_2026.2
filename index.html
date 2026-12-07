@@ -94,6 +94,7 @@
           <button id="submitTaskBtn" type="submit" class="btn btn-primary btn-full">
             Adicionar à grade
           </button>
+          <p class="form-hint">Dica: pressione <kbd>Enter</kbd> para adicionar rapidamente ou <kbd>Esc</kbd> para cancelar edição.</p>
         </form>
       </aside>
 
@@ -155,7 +156,18 @@
         </section>
       </div>
     </main>
+
+    <!-- Task 4.3: Barra de atalhos de teclado -->
+    <footer class="shortcuts-bar" aria-label="Atalhos de teclado">
+      <span><kbd>Enter</kbd> adicionar tarefa</span>
+      <span><kbd>N</kbd> focar formulário</span>
+      <span><kbd>D</kbd> inspecionar tabela DP</span>
+      <span><kbd>←</kbd> <kbd>→</kbd> navegar passos DP</span>
+      <span><kbd>Esc</kbd> fechar / cancelar</span>
+    </footer>
   </div>
+
+  <div id="statusToast" class="status-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Task 4.1: Modal/Drawer "Inspecionar Tabela DP" -->
   <div id="dpModalBackdrop" class="modal-backdrop hidden" role="presentation">

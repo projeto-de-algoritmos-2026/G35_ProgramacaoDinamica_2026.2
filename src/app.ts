@@ -1,6 +1,7 @@
 import {
   clearFormError,
   getUIElements,
+  hideStatusToast,
   populateFormForEdit,
   renderClock,
   renderDpInspector,
@@ -10,6 +11,7 @@ import {
   setDpModalOpen,
   setSelectedWeight,
   showFormError,
+  showStatusToast,
   syncFilterControls,
   UIElements,
   updateClearAllButton,
@@ -96,6 +98,7 @@ class ChronosApp {
   private quickEditError: string | null = null;
   private confirmingClearAll = false;
   private clearAllConfirmTimer: number | null = null;
+  private toastTimer: number | null = null;
 
   constructor() {
     this.ui = getUIElements();
@@ -148,6 +151,7 @@ class ChronosApp {
       this.resetClearAllConfirmation();
       resetFormMode(this.ui);
       this.refreshView();
+      this.notify("Todas as tarefas foram removidas.");
     });
 
     // Filtros da Grade Ótima (Task 4.2)
@@ -203,20 +207,68 @@ class ChronosApp {
       this.renderDpInspectorView();
     });
 
+    // Atalhos globais de teclado (Task 4.3)
     document.addEventListener("keydown", (event) => {
-      if (!this.isDpInspectorOpen) return;
+      if (this.isDpInspectorOpen) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.closeDpInspector();
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          this.dpActiveStep = Math.min(this.lastSchedule.sortedTasks.length, this.dpActiveStep + 1);
+          this.renderDpInspectorView();
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          this.dpActiveStep = Math.max(0, this.dpActiveStep - 1);
+          this.renderDpInspectorView();
+        }
+        return;
+      }
 
       if (event.key === "Escape") {
+        if (this.quickEditTaskId) {
+          event.preventDefault();
+          this.quickEditTaskId = null;
+          this.quickEditError = null;
+          this.refreshView();
+        } else if (this.ui.editingTaskId.value) {
+          event.preventDefault();
+          resetFormMode(this.ui);
+          this.notify("Edição cancelada.");
+        } else if (this.confirmingClearAll) {
+          event.preventDefault();
+          this.resetClearAllConfirmation();
+        }
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      const isTypingField =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        const num = Number(event.key);
+        if (isValidWeight(num)) {
+          event.preventDefault();
+          setSelectedWeight(this.ui, num);
+        }
+        return;
+      }
+
+      if (isTypingField || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === "n" || event.key === "/") {
         event.preventDefault();
-        this.closeDpInspector();
-      } else if (event.key === "ArrowRight") {
+        this.focusTaskForm();
+      } else if (key === "d") {
         event.preventDefault();
-        this.dpActiveStep = Math.min(this.lastSchedule.sortedTasks.length, this.dpActiveStep + 1);
-        this.renderDpInspectorView();
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        this.dpActiveStep = Math.max(0, this.dpActiveStep - 1);
-        this.renderDpInspectorView();
+        this.openDpInspector();
       }
     });
 
@@ -224,6 +276,11 @@ class ChronosApp {
     const listsContainer = document.querySelector(".lists-column");
     listsContainer?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
+
+      if (target.classList.contains("focus-new-task-btn")) {
+        this.focusTaskForm();
+        return;
+      }
 
       if (target.classList.contains("reset-filters-btn")) {
         this.filter = { status: "all", weight: 0 };
@@ -347,6 +404,7 @@ class ChronosApp {
         t.id === editingId ? { ...t, title, startTime, endTime, weight } : t
       );
       resetFormMode(this.ui);
+      this.notify(`Tarefa "${title}" atualizada.`);
     } else {
       const newTask: Task = {
         id: crypto.randomUUID(),
@@ -358,9 +416,27 @@ class ChronosApp {
       };
       this.tasks.push(newTask);
       resetFormMode(this.ui);
+      this.ui.taskTitle.focus();
+      this.notify(`Tarefa "${title}" adicionada à grade.`);
     }
 
     this.refreshView();
+  }
+
+  private focusTaskForm(): void {
+    this.ui.taskTitle.scrollIntoView({ behavior: "smooth", block: "center" });
+    this.ui.taskTitle.focus();
+  }
+
+  private notify(message: string): void {
+    showStatusToast(this.ui, message);
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+    }
+    this.toastTimer = window.setTimeout(() => {
+      hideStatusToast(this.ui);
+      this.toastTimer = null;
+    }, 2800);
   }
 
   private openDpInspector(): void {
@@ -415,6 +491,7 @@ class ChronosApp {
     this.quickEditTaskId = null;
     this.quickEditError = null;
     this.refreshView();
+    this.notify(`Horário atualizado para ${newStart}–${newEnd}.`);
   }
 
   private refreshFocusOnly(): void {

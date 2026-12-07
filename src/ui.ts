@@ -49,6 +49,7 @@ export interface UIElements {
   dpFormulaBox: HTMLElement;
   dpTableContainer: HTMLElement;
   dpTracebackSummary: HTMLElement;
+  statusToast: HTMLElement;
 }
 
 function queryElement<T extends HTMLElement>(selector: string): T {
@@ -96,6 +97,7 @@ export function getUIElements(): UIElements {
     dpFormulaBox: queryElement<HTMLElement>("#dpFormulaBox"),
     dpTableContainer: queryElement<HTMLElement>("#dpTableContainer"),
     dpTracebackSummary: queryElement<HTMLElement>("#dpTracebackSummary"),
+    statusToast: queryElement<HTMLElement>("#statusToast"),
   };
 }
 
@@ -253,7 +255,13 @@ export function renderScheduleLists(
   if (schedule.selectedTasks.length === 0) {
     ui.optimalList.innerHTML = `
       <div class="empty-state">
-        Adicione tarefas com horário de início, fim e peso de 1 a 5 para calcular a grade ótima.
+        <p class="empty-state-title">Sua grade ótima está vazia</p>
+        <p class="empty-state-desc">
+          Adicione tarefas com horário de início, término e peso de 1 a 5 para calcular automaticamente a melhor combinação sem conflitos.
+        </p>
+        <button type="button" class="btn btn-sm btn-secondary focus-new-task-btn">
+          Cadastrar primeira tarefa
+        </button>
       </div>
     `;
   } else if (visibleOptimalTasks.length === 0) {
@@ -265,8 +273,9 @@ export function renderScheduleLists(
           : "Nenhuma tarefa da grade ótima corresponde ao peso selecionado.";
 
     ui.optimalList.innerHTML = `
-      <div class="empty-state empty-state-action">
-        <p>${emptyFilterMsg}</p>
+      <div class="empty-state">
+        <p class="empty-state-title">Nenhum resultado para o filtro atual</p>
+        <p class="empty-state-desc">${emptyFilterMsg}</p>
         <button type="button" class="btn btn-sm btn-ghost reset-filters-btn">Limpar filtros</button>
       </div>
     `;
@@ -306,13 +315,20 @@ export function renderScheduleLists(
   }
 
   if (schedule.rejectedTasks.length === 0) {
+    const emptyTitle =
+      options.totalTaskCount === 0
+        ? "Nenhuma atividade cadastrada"
+        : "Zero conflitos de horário";
     const emptyRejectedMsg =
       options.totalTaskCount === 0
-        ? "Nenhuma tarefa cadastrada ainda."
-        : "Nenhum conflito de horário detectado — todas as tarefas entraram na grade ótima.";
+        ? "Quando houver sobreposição entre tarefas, as descartadas aparecerão aqui com a justificativa do conflito."
+        : "Todas as atividades cadastradas são compatíveis entre si e entraram na grade ótima.";
 
     ui.rejectedList.innerHTML = `
-      <div class="empty-state">${emptyRejectedMsg}</div>
+      <div class="empty-state">
+        <p class="empty-state-title">${emptyTitle}</p>
+        <p class="empty-state-desc">${emptyRejectedMsg}</p>
+      </div>
     `;
   } else {
     ui.rejectedList.innerHTML = schedule.rejectedTasks
@@ -519,6 +535,15 @@ export function renderDpInspector(
       <div>Grade Ótima: ${selectedSummary || "Nenhuma tarefa selecionada"}</div>
     `;
   }
+}
+
+export function showStatusToast(ui: UIElements, message: string): void {
+  ui.statusToast.textContent = message;
+  ui.statusToast.classList.remove("hidden");
+}
+
+export function hideStatusToast(ui: UIElements): void {
+  ui.statusToast.classList.add("hidden");
 }
 
 function escapeHtml(value: string): string {
