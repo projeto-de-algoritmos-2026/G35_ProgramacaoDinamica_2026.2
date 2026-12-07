@@ -97,13 +97,28 @@
           <p class="form-hint">Dica: pressione <kbd>Enter</kbd> para adicionar rapidamente ou <kbd>Esc</kbd> para cancelar edição.</p>
         </form>
 
-        <!-- Task 3.2: Cenário de teste -->
+        <!-- Task 3.2 & 3.3: Cenário de teste e Exportar/Importar JSON -->
         <div class="panel-divider" role="separator"></div>
         <div class="data-tools" aria-label="Ferramentas de dados da agenda">
-          <span class="field-label">Cenário de Demonstração</span>
+          <span class="field-label">Cenário e Backup JSON</span>
           <button id="loadSampleBtn" type="button" class="btn btn-secondary btn-sm btn-full">
             Carregar Cenário Teste (8 tarefas)
           </button>
+          <div class="data-tools-row">
+            <button id="exportJsonBtn" type="button" class="btn btn-ghost btn-sm">
+              Exportar JSON
+            </button>
+            <button id="importJsonBtn" type="button" class="btn btn-ghost btn-sm">
+              Importar JSON
+            </button>
+          </div>
+          <input
+            id="importJsonInput"
+            type="file"
+            accept="application/json,.json"
+            class="hidden"
+            aria-label="Selecionar arquivo JSON para importar agenda"
+          />
         </div>
       </aside>
 

@@ -32,6 +32,9 @@ export interface UIElements {
   formError: HTMLElement;
   submitTaskBtn: HTMLButtonElement;
   loadSampleBtn: HTMLButtonElement;
+  exportJsonBtn: HTMLButtonElement;
+  importJsonBtn: HTMLButtonElement;
+  importJsonInput: HTMLInputElement;
   optimalCompletionBadge: HTMLElement;
   optimalScoreBadge: HTMLElement;
   statusFilterButtons: HTMLButtonElement[];
@@ -79,6 +82,9 @@ export function getUIElements(): UIElements {
     formError: queryElement<HTMLElement>("#formError"),
     submitTaskBtn: queryElement<HTMLButtonElement>("#submitTaskBtn"),
     loadSampleBtn: queryElement<HTMLButtonElement>("#loadSampleBtn"),
+    exportJsonBtn: queryElement<HTMLButtonElement>("#exportJsonBtn"),
+    importJsonBtn: queryElement<HTMLButtonElement>("#importJsonBtn"),
+    importJsonInput: queryElement<HTMLInputElement>("#importJsonInput"),
     optimalCompletionBadge: queryElement<HTMLElement>("#optimalCompletionBadge"),
     optimalScoreBadge: queryElement<HTMLElement>("#optimalScoreBadge"),
     statusFilterButtons: Array.from(
@@ -215,6 +221,10 @@ export function updateClearAllButton(
   ui.clearAllBtn.classList.toggle("btn-danger-outline", confirming);
   ui.clearAllBtn.classList.toggle("btn-ghost", !confirming);
   ui.clearAllBtn.textContent = confirming ? "Confirmar limpeza?" : "Limpar tudo";
+}
+
+export function updateExportButton(ui: UIElements, taskCount: number): void {
+  ui.exportJsonBtn.disabled = taskCount === 0;
 }
 
 function renderQuickEditSection(task: Task, errorMessage: string | null): string {

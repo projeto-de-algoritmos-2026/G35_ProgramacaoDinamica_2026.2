@@ -15,11 +15,17 @@ import {
   syncFilterControls,
   UIElements,
   updateClearAllButton,
+  updateExportButton,
 } from "./ui.js";
 import { createSampleScenarioTasks } from "./datasets.js";
 import { CompletionFilter, FocusState, PriorityWeight, ScheduleResult, Task, TaskFilterState } from "./types.js";
 import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
-import { loadTasksFromStorage, saveTasksToStorage } from "./storage.js";
+import {
+  loadTasksFromStorage,
+  parseImportedTasksJson,
+  saveTasksToStorage,
+  serializeTasksExport,
+} from "./storage.js";
 import { isValidTimeRange, isValidTimeString, isValidWeight, timeToMinutes, validateTaskInput } from "./time.js";
 
 function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date): FocusState {
@@ -156,9 +162,21 @@ class ChronosApp {
       this.notify("Todas as tarefas foram removidas.");
     });
 
-    // Cenário de teste (Task 3.2)
+    // Cenário de teste e Exportar/Importar JSON (Tasks 3.2 e 3.3)
     this.ui.loadSampleBtn.addEventListener("click", () => {
       this.loadSampleScenario();
+    });
+
+    this.ui.exportJsonBtn.addEventListener("click", () => {
+      this.exportTasksAsJson();
+    });
+
+    this.ui.importJsonBtn.addEventListener("click", () => {
+      this.ui.importJsonInput.click();
+    });
+
+    this.ui.importJsonInput.addEventListener("change", () => {
+      void this.handleImportJsonFile();
     });
 
     // Filtros da Grade Ótima (Task 4.2)
@@ -447,6 +465,52 @@ class ChronosApp {
     this.notify(`Cenário de teste carregado (${sampleTasks.length} tarefas).`);
   }
 
+  private exportTasksAsJson(): void {
+    if (this.tasks.length === 0) {
+      this.notify("Adicione ao menos uma tarefa antes de exportar.");
+      return;
+    }
+
+    const json = serializeTasksExport(this.tasks);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `chronos-dp-agenda-${today}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+
+    this.notify(`Agenda exportada (${this.tasks.length} tarefas).`);
+  }
+
+  private async handleImportJsonFile(): Promise<void> {
+    const file = this.ui.importJsonInput.files?.[0];
+    this.ui.importJsonInput.value = "";
+    if (!file) return;
+
+    try {
+      const content = await file.text();
+      const importedTasks = parseImportedTasksJson(content);
+      this.quickEditTaskId = null;
+      this.quickEditError = null;
+      this.filter = { status: "all", weight: 0 };
+      this.resetClearAllConfirmation();
+      resetFormMode(this.ui);
+      this.commitTasks(importedTasks);
+      this.notify(
+        `Agenda importada: ${importedTasks.length} ${importedTasks.length === 1 ? "tarefa carregada" : "tarefas carregadas"}.`
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Não foi possível importar o arquivo JSON.";
+      this.notify(`Erro na importação: ${message}`);
+    }
+  }
+
   private focusTaskForm(): void {
     this.ui.taskTitle.scrollIntoView({ behavior: "smooth", block: "center" });
     this.ui.taskTitle.focus();
@@ -531,6 +595,7 @@ class ChronosApp {
     renderFocusCard(this.ui, focus);
     syncFilterControls(this.ui, this.filter);
     updateClearAllButton(this.ui, this.tasks.length, this.confirmingClearAll);
+    updateExportButton(this.ui, this.tasks.length);
     renderScheduleLists(this.ui, this.lastSchedule, {
       filter: this.filter,
       quickEditTaskId: this.quickEditTaskId,

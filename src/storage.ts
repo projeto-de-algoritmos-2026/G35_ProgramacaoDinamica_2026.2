@@ -8,6 +8,13 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
+export interface ExportedSchedulePayload {
+  app: "ChronosDP";
+  version: 1;
+  exportedAt: string;
+  tasks: Task[];
+}
+
 function getBrowserLocalStorage(): StorageLike | null {
   try {
     if (typeof globalThis !== "undefined" && "localStorage" in globalThis && globalThis.localStorage) {
@@ -141,4 +148,73 @@ export function saveTasksToStorage(
   } catch {
     return false;
   }
+}
+
+/**
+ * Serializa a agenda atual no formato JSON de exportação do ChronosDP.
+ */
+export function serializeTasksExport(
+  tasks: readonly Task[],
+  exportedAt: string = new Date().toISOString()
+): string {
+  const payload: ExportedSchedulePayload = {
+    app: "ChronosDP",
+    version: 1,
+    exportedAt,
+    tasks: tasks.map((task) => ({ ...task })),
+  };
+
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Faz o parse e a validação estrita de um JSON importado pelo usuário.
+ * Aceita tanto um array direto de tarefas quanto o envelope { tasks: [...] }.
+ */
+export function parseImportedTasksJson(rawJson: string): Task[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error("Arquivo JSON inválido. Verifique a sintaxe do arquivo.");
+  }
+
+  let rawTasks: unknown;
+  if (Array.isArray(parsed)) {
+    rawTasks = parsed;
+  } else if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "tasks" in parsed &&
+    Array.isArray((parsed as { tasks: unknown }).tasks)
+  ) {
+    rawTasks = (parsed as { tasks: unknown }).tasks;
+  } else {
+    throw new Error(
+      'Formato inválido. O JSON deve conter uma lista de tarefas ou a propriedade "tasks".'
+    );
+  }
+
+  const items = rawTasks as unknown[];
+  const tasks: Task[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < items.length; i++) {
+    const task = parseTaskObject(items[i], i, {
+      allowMissingId: true,
+      allowMissingCompleted: true,
+    });
+
+    if (!task) {
+      throw new Error(
+        `A tarefa na posição ${i + 1} possui campos inválidos (título, horários HH:MM ou peso 1..5).`
+      );
+    }
+
+    const uniqueId = seenIds.has(task.id) ? generateTaskId(i) : task.id;
+    seenIds.add(uniqueId);
+    tasks.push({ ...task, id: uniqueId });
+  }
+
+  return tasks;
 }
