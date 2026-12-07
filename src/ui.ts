@@ -7,6 +7,8 @@ import {
   TaskFilterState,
 } from "./types.js";
 import { computeCompletionStats, filterTasks } from "./filters.js";
+import { computeTimelineLayout, TimelineBlock } from "./timeline.js";
+import { minutesToTime } from "./time.js";
 
 export interface ScheduleListRenderOptions {
   filter: TaskFilterState;
@@ -42,6 +44,8 @@ export interface UIElements {
   rejectedCountBadge: HTMLElement;
   optimalList: HTMLElement;
   rejectedList: HTMLElement;
+  timelineWindowCaption: HTMLElement;
+  timelineContainer: HTMLElement;
   dpModalBackdrop: HTMLElement;
   dpModal: HTMLElement;
   closeDpModalBtn: HTMLButtonElement;
@@ -94,6 +98,8 @@ export function getUIElements(): UIElements {
     rejectedCountBadge: queryElement<HTMLElement>("#rejectedCountBadge"),
     optimalList: queryElement<HTMLElement>("#optimalList"),
     rejectedList: queryElement<HTMLElement>("#rejectedList"),
+    timelineWindowCaption: queryElement<HTMLElement>("#timelineWindowCaption"),
+    timelineContainer: queryElement<HTMLElement>("#timelineContainer"),
     dpModalBackdrop: queryElement<HTMLElement>("#dpModalBackdrop"),
     dpModal: queryElement<HTMLElement>("#dpModal"),
     closeDpModalBtn: queryElement<HTMLButtonElement>("#closeDpModalBtn"),
@@ -552,6 +558,139 @@ export function renderDpInspector(
       <div>Grade Ótima: ${selectedSummary || "Nenhuma tarefa selecionada"}</div>
     `;
   }
+}
+
+function renderTimelineBlock(block: TimelineBlock): string {
+  const { task, status, leftPercent, widthPercent, conflictingTitles } = block;
+  const statusLabel = status === "optimal" ? "Aprovada na grade ótima" : "Descartada por conflito";
+  const conflictSuffix =
+    status === "rejected" && conflictingTitles.length > 0
+      ? ` · Conflita com: ${conflictingTitles.join(", ")}`
+      : "";
+  const tooltip = `${task.title} (${task.startTime}–${task.endTime}, Peso ${task.weight}) · ${statusLabel}${conflictSuffix}`;
+
+  return `
+    <button
+      type="button"
+      class="timeline-block ${status} ${task.completed ? "completed" : ""}"
+      data-task-id="${escapeHtml(task.id)}"
+      style="left: ${leftPercent.toFixed(4)}%; width: ${widthPercent.toFixed(4)}%;"
+      title="${escapeHtml(tooltip)}"
+      aria-label="${escapeHtml(tooltip)}"
+    >
+      <span class="timeline-block-title">${escapeHtml(task.title)}</span>
+      <span class="timeline-block-meta">${task.startTime}–${task.endTime} · w=${task.weight}</span>
+    </button>
+  `;
+}
+
+export function renderTimeline(
+  ui: UIElements,
+  schedule: ScheduleResult,
+  now: Date = new Date()
+): void {
+  const layout = computeTimelineLayout(schedule, now);
+  const startLabel = minutesToTime(layout.windowStartMinutes);
+  ui.timelineWindowCaption.textContent = `${startLabel} – 23:59 · blocos proporcionais à duração (clique em um bloco para editar)`;
+
+  if (schedule.selectedTasks.length === 0 && schedule.rejectedTasks.length === 0) {
+    ui.timelineContainer.innerHTML = `
+      <div class="empty-state">
+        <p class="empty-state-title">Linha do tempo vazia</p>
+        <p class="empty-state-desc">
+          Adicione atividades ou carregue o cenário teste para visualizar os blocos aprovados e conflitantes posicionados ao longo do dia.
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  const axisHtml = layout.ticks
+    .map((tick, idx) => {
+      const edgeClass =
+        idx === 0 ? "is-start" : idx === layout.ticks.length - 1 ? "is-end" : "";
+      return `
+        <span class="timeline-tick ${edgeClass}" style="left: ${tick.leftPercent.toFixed(4)}%;">
+          ${tick.label}
+        </span>
+      `;
+    })
+    .join("");
+
+  const gridLinesHtml = layout.ticks
+    .slice(1, -1)
+    .map(
+      (tick) =>
+        `<span class="timeline-gridline" style="left: ${tick.leftPercent.toFixed(4)}%;" aria-hidden="true"></span>`
+    )
+    .join("");
+
+  const nowOverlayHtml =
+    layout.nowPercent !== null
+      ? `<div class="timeline-row timeline-now-overlay" aria-hidden="true">
+           <div></div>
+           <div class="timeline-now-track">
+             <div class="timeline-now-line" style="left: ${layout.nowPercent.toFixed(4)}%;">
+               <span class="timeline-now-badge">Agora ${layout.nowLabel ?? ""}</span>
+             </div>
+           </div>
+         </div>`
+      : "";
+
+  const optimalTrackBlocksHtml = layout.optimalBlocks.map(renderTimelineBlock).join("");
+
+  const rejectedTracksHtml =
+    layout.rejectedLanes.length === 0
+      ? `<div class="timeline-lane timeline-lane-empty">
+           ${gridLinesHtml}
+           <span class="timeline-empty-lane-msg">Nenhum conflito neste dia</span>
+         </div>`
+      : layout.rejectedLanes
+          .map(
+            (lane) => `
+              <div class="timeline-lane">
+                ${gridLinesHtml}
+                ${lane.map(renderTimelineBlock).join("")}
+              </div>
+            `
+          )
+          .join("");
+
+  ui.timelineContainer.innerHTML = `
+    <div class="timeline-scroll">
+      <div class="timeline-canvas">
+        <div class="timeline-row timeline-axis-row">
+          <div class="timeline-row-label">Horário</div>
+          <div class="timeline-axis">${axisHtml}</div>
+        </div>
+
+        <div class="timeline-lanes-wrapper">
+          ${nowOverlayHtml}
+
+          <div class="timeline-row">
+            <div class="timeline-row-label">
+              <span>Grade Ótima</span>
+              <span class="timeline-row-count">${layout.optimalBlocks.length}</span>
+            </div>
+            <div class="timeline-lane timeline-lane-optimal">
+              ${gridLinesHtml}
+              ${optimalTrackBlocksHtml}
+            </div>
+          </div>
+
+          <div class="timeline-row">
+            <div class="timeline-row-label">
+              <span>Conflitantes</span>
+              <span class="timeline-row-count">${schedule.rejectedTasks.length}</span>
+            </div>
+            <div class="timeline-lanes-stack">
+              ${rejectedTracksHtml}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export function showStatusToast(ui: UIElements, message: string): void {

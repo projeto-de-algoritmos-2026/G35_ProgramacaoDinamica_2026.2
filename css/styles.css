@@ -815,6 +815,249 @@ input[type="time"]:focus {
   color: var(--text-primary);
 }
 
+/* Timeline Visual do Dia (Task 3.4) */
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.legend-swatch.optimal {
+  background: rgba(16, 185, 129, 0.35);
+  border: 1px solid var(--success);
+}
+
+.legend-swatch.rejected {
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px dashed rgba(239, 68, 68, 0.8);
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.timeline-canvas {
+  min-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.timeline-row-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-right: 4px;
+}
+
+.timeline-row-count {
+  background: var(--bg-panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-axis-row {
+  align-items: end;
+}
+
+.timeline-axis {
+  position: relative;
+  height: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.timeline-tick {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeline-tick.is-start {
+  transform: translateX(0);
+}
+
+.timeline-tick.is-end {
+  transform: translateX(-100%);
+}
+
+.timeline-lanes-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timeline-lanes-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timeline-lane {
+  position: relative;
+  height: 52px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.timeline-lane-optimal {
+  background: rgba(16, 185, 129, 0.04);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.timeline-lane-empty {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timeline-empty-lane-msg {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  z-index: 1;
+}
+
+.timeline-gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(36, 48, 71, 0.45);
+  pointer-events: none;
+}
+
+.timeline-now-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.timeline-now-track {
+  position: relative;
+}
+
+.timeline-now-line {
+  position: absolute;
+  top: -4px;
+  bottom: -2px;
+  width: 0;
+  border-left: 2px solid var(--warning);
+}
+
+.timeline-now-badge {
+  position: absolute;
+  top: -18px;
+  left: 4px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.timeline-block {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text-primary);
+  z-index: 2;
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.timeline-block:hover,
+.timeline-block:focus-visible {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  z-index: 3;
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.timeline-block.optimal {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(16, 185, 129, 0.75);
+}
+
+.timeline-block.rejected {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px dashed rgba(239, 68, 68, 0.72);
+  color: #fecaca;
+}
+
+.timeline-block.completed .timeline-block-title {
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.timeline-block-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timeline-block-meta {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Barra de atalhos e toast (Task 4.3) */
 .shortcuts-bar {
   display: flex;

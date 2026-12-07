@@ -181,6 +181,30 @@
       </div>
     </main>
 
+    <!-- Task 3.4: Timeline Visual do Dia -->
+    <section class="panel timeline-panel" aria-labelledby="timelineTitle">
+      <div class="panel-header">
+        <div>
+          <h2 id="timelineTitle">Timeline Visual do Dia</h2>
+          <p id="timelineWindowCaption" class="panel-caption">
+            06:00 – 23:59 · blocos proporcionais à duração
+          </p>
+        </div>
+        <div class="timeline-legend" aria-label="Legenda da timeline">
+          <span class="legend-item">
+            <span class="legend-swatch optimal" aria-hidden="true"></span>
+            Aprovada (Grade Ótima)
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch rejected" aria-hidden="true"></span>
+            Descartada (Conflito)
+          </span>
+        </div>
+      </div>
+
+      <div id="timelineContainer" class="timeline-container"></div>
+    </section>
+
     <!-- Task 4.3: Barra de atalhos de teclado -->
     <footer class="shortcuts-bar" aria-label="Atalhos de teclado">
       <span><kbd>Enter</kbd> adicionar tarefa</span>

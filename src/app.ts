@@ -7,6 +7,7 @@ import {
   renderDpInspector,
   renderFocusCard,
   renderScheduleLists,
+  renderTimeline,
   resetFormMode,
   setDpModalOpen,
   setSelectedWeight,
@@ -18,14 +19,14 @@ import {
   updateExportButton,
 } from "./ui.js";
 import { createSampleScenarioTasks } from "./datasets.js";
-import { CompletionFilter, FocusState, PriorityWeight, ScheduleResult, Task, TaskFilterState } from "./types.js";
-import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
 import {
   loadTasksFromStorage,
   parseImportedTasksJson,
   saveTasksToStorage,
   serializeTasksExport,
 } from "./storage.js";
+import { CompletionFilter, FocusState, PriorityWeight, ScheduleResult, Task, TaskFilterState } from "./types.js";
+import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
 import { isValidTimeRange, isValidTimeString, isValidWeight, timeToMinutes, validateTaskInput } from "./time.js";
 
 function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date): FocusState {
@@ -107,6 +108,7 @@ class ChronosApp {
   private confirmingClearAll = false;
   private clearAllConfirmTimer: number | null = null;
   private toastTimer: number | null = null;
+  private lastClockMinute = -1;
 
   constructor() {
     this.ui = getUIElements();
@@ -114,8 +116,9 @@ class ChronosApp {
     this.bindEvents();
     this.refreshView();
     setInterval(() => {
-      renderClock(this.ui);
-      this.refreshFocusOnly();
+      const now = new Date();
+      renderClock(this.ui, now);
+      this.refreshFocusOnly(now);
     }, 1000);
   }
 
@@ -177,6 +180,22 @@ class ChronosApp {
 
     this.ui.importJsonInput.addEventListener("change", () => {
       void this.handleImportJsonFile();
+    });
+
+    // Clique nos blocos da Timeline Visual abre a tarefa no formulário (Task 3.4)
+    this.ui.timelineContainer.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      const block = target.closest<HTMLElement>("[data-task-id]");
+      const taskId = block?.dataset.taskId;
+      if (!taskId) return;
+
+      const found = this.tasks.find((t) => t.id === taskId);
+      if (!found) return;
+
+      this.quickEditTaskId = null;
+      this.quickEditError = null;
+      populateFormForEdit(this.ui, found);
+      this.ui.taskTitle.scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
     // Filtros da Grade Ótima (Task 4.2)
@@ -582,13 +601,20 @@ class ChronosApp {
     this.notify(`Horário atualizado para ${newStart}–${newEnd}.`);
   }
 
-  private refreshFocusOnly(): void {
-    const focus = computeFocusState(this.lastSchedule, this.tasks, new Date());
+  private refreshFocusOnly(now: Date = new Date()): void {
+    const focus = computeFocusState(this.lastSchedule, this.tasks, now);
     renderFocusCard(this.ui, focus);
+
+    const currentMinute = now.getHours() * 60 + now.getMinutes();
+    if (currentMinute !== this.lastClockMinute) {
+      this.lastClockMinute = currentMinute;
+      renderTimeline(this.ui, this.lastSchedule, now);
+    }
   }
 
   private refreshView(): void {
     const now = new Date();
+    this.lastClockMinute = now.getHours() * 60 + now.getMinutes();
     renderClock(this.ui, now);
     this.lastSchedule = solveWeightedIntervalScheduling(this.tasks);
     const focus = computeFocusState(this.lastSchedule, this.tasks, now);
@@ -602,6 +628,7 @@ class ChronosApp {
       quickEditError: this.quickEditError,
       totalTaskCount: this.tasks.length,
     });
+    renderTimeline(this.ui, this.lastSchedule, now);
 
     if (this.isDpInspectorOpen) {
       this.renderDpInspectorView();
