@@ -38,6 +38,8 @@ Dado um conjunto de $n$ intervalos $I = \{1, 2, \dots, n\}$, onde cada intervalo
 
 - **Otimização Automática ($O(n \log n)$):** Cálculo exato da Grade Ótima e identificação das tarefas conflitantes com a justificativa do conflito.
 - **Painel "Foco Agora":** Mostra a tarefa em andamento com barra de progresso em tempo real, a próxima atividade da grade ótima ou o maior peso pendente do dia.
+- **Timeline Visual do Dia:** Linha do tempo gráfica (`06:00`–`23:59`, com expansão automática se houver atividades na madrugada) posicionando blocos proporcionalmente à duração e separando visualmente tarefas aprovadas e conflitantes em faixas sem sobreposição.
+- **Persistência, Cenário de Teste e JSON:** Salvamento automático em `localStorage`, botão para carregar cenário de exemplo com 8 tarefas e exportação/importação da agenda em `.json`.
 - **Modo Didático — Inspetor da Tabela DP:** Drawer interativo que exibe os intervalos ordenados por término, os valores de $p(j)$, a fórmula substituída passo a passo ($w_j + DP[p(j)]$ vs. $DP[j - 1]$) e a reconstrução final (*traceback*).
 - **Controles de Conclusão, Filtros e Edição Rápida:** Checkbox de conclusão com contador (`concluídas/total`), filtros por status (`Todas`, `Pendentes`, `Concluídas`) e peso (`1` a `5`), edição rápida inline de horários e confirmação segura ao limpar toda a grade.
 - **UX Responsiva e Atalhos de Teclado:** Layout adaptado para desktop, tablet e mobile, estados vazios orientativos e atalhos (`Enter`, `N`, `D`, `←`/`→`, `Alt+1..5`, `Esc`).
@@ -64,15 +66,20 @@ G35_ProgramacaoDinamica_2026.2/
 │   └── styles.css            # Design system Dark Mode, cards, drawer DP e responsividade
 ├── src/
 │   ├── app.ts                # Controlador principal, eventos, atalhos e estado da UI
+│   ├── datasets.ts           # Cenário de exemplo pré-definido (8 tarefas com conflitos WIS)
 │   ├── filters.ts            # Filtros por status/peso e estatísticas de conclusão
 │   ├── scheduler.ts          # Weighted Interval Scheduling (Ordenação, p(j), DP, Traceback)
+│   ├── storage.ts            # Persistência em localStorage e exportação/importação JSON
 │   ├── time.ts               # Conversão HH:MM <-> minutos e validação de intervalos/pesos
+│   ├── timeline.ts           # Cálculo de layout proporcional e faixas da timeline diária
 │   ├── types.ts              # Definições de tipos e interfaces de domínio
-│   └── ui.ts                 # Renderização do card de foco, listas e inspetor DP
+│   └── ui.ts                 # Renderização do foco, listas, timeline e inspetor DP
 ├── tests/
 │   ├── filters.test.ts       # Testes unitários dos filtros e estatísticas
 │   ├── scheduler.test.ts     # Testes de borda, DP vs guloso, inspetor DP e força bruta
-│   └── time.test.ts          # Testes de conversão e validação de horários/pesos
+│   ├── storage.test.ts       # Testes de localStorage, datasets e importação/exportação JSON
+│   ├── time.test.ts          # Testes de conversão e validação de horários/pesos
+│   └── timeline.test.ts      # Testes de proporção e empacotamento de faixas da timeline
 ├── index.html                # Estrutura principal da aplicação
 ├── package.json              # Scripts de build, typecheck e testes
 ├── tsconfig.json             # Configuração do compilador TypeScript (build -> dist/)
