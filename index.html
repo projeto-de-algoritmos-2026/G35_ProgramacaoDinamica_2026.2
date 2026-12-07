@@ -106,8 +106,39 @@
               <h2 id="optimalTitle">Grade Ótima (Selecionadas)</h2>
               <p class="panel-caption">Subconjunto sem conflitos de maior pontuação</p>
             </div>
-            <div class="score-badge" id="optimalScoreBadge">Pontuação total: 0</div>
+            <div class="panel-badges">
+              <span class="count-pill" id="optimalCompletionBadge">0/0 concluídas</span>
+              <div class="score-badge" id="optimalScoreBadge">Pontuação total: 0</div>
+            </div>
           </div>
+
+          <!-- Task 4.2: Filtros da Grade Ótima -->
+          <div class="filter-bar" role="region" aria-label="Filtros da grade ótima">
+            <div class="filter-pills" role="group" aria-label="Filtrar por conclusão">
+              <button type="button" class="filter-pill active" data-status-filter="all" aria-pressed="true">
+                Todas
+              </button>
+              <button type="button" class="filter-pill" data-status-filter="pending" aria-pressed="false">
+                Pendentes
+              </button>
+              <button type="button" class="filter-pill" data-status-filter="completed" aria-pressed="false">
+                Concluídas
+              </button>
+            </div>
+
+            <label class="filter-weight-label" for="weightFilterSelect">
+              <span>Peso:</span>
+              <select id="weightFilterSelect" class="filter-select" aria-label="Filtrar por peso">
+                <option value="0">Todos</option>
+                <option value="5">Peso 5</option>
+                <option value="4">Peso 4</option>
+                <option value="3">Peso 3</option>
+                <option value="2">Peso 2</option>
+                <option value="1">Peso 1</option>
+              </select>
+            </label>
+          </div>
+
           <div id="optimalList" class="task-list"></div>
         </section>
 

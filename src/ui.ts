@@ -1,4 +1,19 @@
-import { DpInspectionStep, FocusState, PriorityWeight, ScheduleResult, Task } from "./types.js";
+import {
+  DpInspectionStep,
+  FocusState,
+  PriorityWeight,
+  ScheduleResult,
+  Task,
+  TaskFilterState,
+} from "./types.js";
+import { computeCompletionStats, filterTasks } from "./filters.js";
+
+export interface ScheduleListRenderOptions {
+  filter: TaskFilterState;
+  quickEditTaskId: string | null;
+  quickEditError: string | null;
+  totalTaskCount: number;
+}
 
 export interface UIElements {
   clockDisplay: HTMLElement;
@@ -16,7 +31,10 @@ export interface UIElements {
   weightButtons: HTMLButtonElement[];
   formError: HTMLElement;
   submitTaskBtn: HTMLButtonElement;
+  optimalCompletionBadge: HTMLElement;
   optimalScoreBadge: HTMLElement;
+  statusFilterButtons: HTMLButtonElement[];
+  weightFilterSelect: HTMLSelectElement;
   rejectedCountBadge: HTMLElement;
   optimalList: HTMLElement;
   rejectedList: HTMLElement;
@@ -58,7 +76,12 @@ export function getUIElements(): UIElements {
     weightButtons: Array.from(document.querySelectorAll<HTMLButtonElement>(".weight-btn")),
     formError: queryElement<HTMLElement>("#formError"),
     submitTaskBtn: queryElement<HTMLButtonElement>("#submitTaskBtn"),
+    optimalCompletionBadge: queryElement<HTMLElement>("#optimalCompletionBadge"),
     optimalScoreBadge: queryElement<HTMLElement>("#optimalScoreBadge"),
+    statusFilterButtons: Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-status-filter]")
+    ),
+    weightFilterSelect: queryElement<HTMLSelectElement>("#weightFilterSelect"),
     rejectedCountBadge: queryElement<HTMLElement>("#rejectedCountBadge"),
     optimalList: queryElement<HTMLElement>("#optimalList"),
     rejectedList: queryElement<HTMLElement>("#rejectedList"),
@@ -170,10 +193,62 @@ export function renderFocusCard(ui: UIElements, focus: FocusState): void {
   `;
 }
 
-export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): void {
+export function syncFilterControls(ui: UIElements, filter: TaskFilterState): void {
+  ui.statusFilterButtons.forEach((btn) => {
+    const isMatch = btn.dataset.statusFilter === filter.status;
+    btn.classList.toggle("active", isMatch);
+    btn.setAttribute("aria-pressed", String(isMatch));
+  });
+  ui.weightFilterSelect.value = String(filter.weight);
+}
+
+export function updateClearAllButton(
+  ui: UIElements,
+  taskCount: number,
+  confirming: boolean
+): void {
+  ui.clearAllBtn.disabled = taskCount === 0;
+  ui.clearAllBtn.classList.toggle("btn-danger-outline", confirming);
+  ui.clearAllBtn.classList.toggle("btn-ghost", !confirming);
+  ui.clearAllBtn.textContent = confirming ? "Confirmar limpeza?" : "Limpar tudo";
+}
+
+function renderQuickEditSection(task: Task, errorMessage: string | null): string {
+  const errorHtml = errorMessage
+    ? `<div class="quick-edit-error" role="alert">${escapeHtml(errorMessage)}</div>`
+    : "";
+
+  return `
+    <div class="quick-edit-row">
+      <div class="quick-edit-field">
+        <label for="quick-start-${task.id}">Novo início</label>
+        <input id="quick-start-${task.id}" type="time" class="quick-start-input" value="${task.startTime}" required />
+      </div>
+      <div class="quick-edit-field">
+        <label for="quick-end-${task.id}">Novo término</label>
+        <input id="quick-end-${task.id}" type="time" class="quick-end-input" value="${task.endTime}" required />
+      </div>
+      <div class="quick-edit-actions">
+        <button type="button" class="btn btn-sm btn-primary save-quick-time-btn">Salvar</button>
+        <button type="button" class="btn btn-sm btn-ghost cancel-quick-time-btn">Cancelar</button>
+      </div>
+      ${errorHtml}
+    </div>
+  `;
+}
+
+export function renderScheduleLists(
+  ui: UIElements,
+  schedule: ScheduleResult,
+  options: ScheduleListRenderOptions
+): void {
+  const stats = computeCompletionStats(schedule.selectedTasks);
+  ui.optimalCompletionBadge.textContent = `${stats.completed}/${stats.total} concluídas`;
   ui.optimalScoreBadge.textContent = `Pontuação total: ${schedule.maxWeight}`;
   ui.rejectedCountBadge.textContent =
     `${schedule.rejectedTasks.length} ${schedule.rejectedTasks.length === 1 ? "tarefa" : "tarefas"}`;
+
+  const visibleOptimalTasks = filterTasks(schedule.selectedTasks, options.filter);
 
   if (schedule.selectedTasks.length === 0) {
     ui.optimalList.innerHTML = `
@@ -181,10 +256,29 @@ export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): v
         Adicione tarefas com horário de início, fim e peso de 1 a 5 para calcular a grade ótima.
       </div>
     `;
+  } else if (visibleOptimalTasks.length === 0) {
+    const emptyFilterMsg =
+      options.filter.status === "completed"
+        ? "Nenhuma tarefa da grade ótima foi concluída ainda."
+        : options.filter.status === "pending"
+          ? "Todas as tarefas filtradas da grade ótima já foram concluídas!"
+          : "Nenhuma tarefa da grade ótima corresponde ao peso selecionado.";
+
+    ui.optimalList.innerHTML = `
+      <div class="empty-state empty-state-action">
+        <p>${emptyFilterMsg}</p>
+        <button type="button" class="btn btn-sm btn-ghost reset-filters-btn">Limpar filtros</button>
+      </div>
+    `;
   } else {
-    ui.optimalList.innerHTML = schedule.selectedTasks
-      .map(
-        (task) => `
+    ui.optimalList.innerHTML = visibleOptimalTasks
+      .map((task) => {
+        const isQuickEditing = options.quickEditTaskId === task.id;
+        const quickEditHtml = isQuickEditing
+          ? renderQuickEditSection(task, options.quickEditError)
+          : "";
+
+        return `
           <article class="task-item ${task.completed ? "completed" : ""}" data-task-id="${task.id}">
             <div class="task-info">
               <div class="task-title-row">
@@ -198,18 +292,27 @@ export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): v
                 <input type="checkbox" class="toggle-complete" ${task.completed ? "checked" : ""} />
                 Feita
               </label>
+              <button type="button" class="btn btn-sm btn-ghost quick-time-btn" aria-expanded="${isQuickEditing}">
+                Horário
+              </button>
               <button type="button" class="btn btn-sm btn-ghost edit-task-btn">Editar</button>
               <button type="button" class="btn btn-sm btn-ghost delete-task-btn">Excluir</button>
             </div>
+            ${quickEditHtml}
           </article>
-        `
-      )
+        `;
+      })
       .join("");
   }
 
   if (schedule.rejectedTasks.length === 0) {
+    const emptyRejectedMsg =
+      options.totalTaskCount === 0
+        ? "Nenhuma tarefa cadastrada ainda."
+        : "Nenhum conflito de horário detectado — todas as tarefas entraram na grade ótima.";
+
     ui.rejectedList.innerHTML = `
-      <div class="empty-state">Nenhum conflito de horário detectado.</div>
+      <div class="empty-state">${emptyRejectedMsg}</div>
     `;
   } else {
     ui.rejectedList.innerHTML = schedule.rejectedTasks
@@ -218,6 +321,10 @@ export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): v
         const conflictText = names
           ? `Conflita com seleção de maior pontuação (${escapeHtml(names)})`
           : "Superada por combinação de maior peso total";
+        const isQuickEditing = options.quickEditTaskId === task.id;
+        const quickEditHtml = isQuickEditing
+          ? renderQuickEditSection(task, options.quickEditError)
+          : "";
 
         return `
           <article class="task-item rejected ${task.completed ? "completed" : ""}" data-task-id="${task.id}">
@@ -230,9 +337,13 @@ export function renderScheduleLists(ui: UIElements, schedule: ScheduleResult): v
               <span class="conflict-reason">${conflictText}</span>
             </div>
             <div class="task-actions">
+              <button type="button" class="btn btn-sm btn-ghost quick-time-btn" aria-expanded="${isQuickEditing}">
+                Horário
+              </button>
               <button type="button" class="btn btn-sm btn-ghost edit-task-btn">Editar</button>
               <button type="button" class="btn btn-sm btn-ghost delete-task-btn">Excluir</button>
             </div>
+            ${quickEditHtml}
           </article>
         `;
       })

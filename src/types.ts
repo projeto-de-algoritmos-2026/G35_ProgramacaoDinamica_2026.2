@@ -55,6 +55,20 @@ export interface DpInspectionStep {
 
 export type FocusMode = "in_progress" | "upcoming" | "high_weight_fallback" | "empty";
 
+export type CompletionFilter = "all" | "pending" | "completed";
+
+export interface TaskFilterState {
+  status: CompletionFilter;
+  weight: 0 | PriorityWeight;
+}
+
+export interface CompletionStats {
+  total: number;
+  completed: number;
+  pending: number;
+  percent: number;
+}
+
 export interface FocusState {
   mode: FocusMode;
   task: Task | null;

@@ -10,9 +10,11 @@ import {
   setDpModalOpen,
   setSelectedWeight,
   showFormError,
+  syncFilterControls,
   UIElements,
+  updateClearAllButton,
 } from "./ui.js";
-import { FocusState, ScheduleResult, Task } from "./types.js";
+import { CompletionFilter, FocusState, ScheduleResult, Task, TaskFilterState } from "./types.js";
 import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
 import { isValidTimeString, isValidWeight, timeToMinutes } from "./time.js";
 
@@ -89,6 +91,11 @@ class ChronosApp {
   private isDpInspectorOpen = false;
   private dpActiveStep = 0;
   private lastSchedule: ScheduleResult = solveWeightedIntervalScheduling([]);
+  private filter: TaskFilterState = { status: "all", weight: 0 };
+  private quickEditTaskId: string | null = null;
+  private quickEditError: string | null = null;
+  private confirmingClearAll = false;
+  private clearAllConfirmTimer: number | null = null;
 
   constructor() {
     this.ui = getUIElements();
@@ -122,10 +129,42 @@ class ChronosApp {
       resetFormMode(this.ui);
     });
 
-    // Limpar todas as tarefas
+    // Limpar todas as tarefas com confirmação segura em dois cliques (Task 4.2)
     this.ui.clearAllBtn.addEventListener("click", () => {
+      if (this.tasks.length === 0) return;
+
+      if (!this.confirmingClearAll) {
+        this.confirmingClearAll = true;
+        updateClearAllButton(this.ui, this.tasks.length, true);
+        this.clearAllConfirmTimer = window.setTimeout(() => {
+          this.resetClearAllConfirmation();
+        }, 4000);
+        return;
+      }
+
       this.tasks = [];
+      this.quickEditTaskId = null;
+      this.quickEditError = null;
+      this.resetClearAllConfirmation();
       resetFormMode(this.ui);
+      this.refreshView();
+    });
+
+    // Filtros da Grade Ótima (Task 4.2)
+    this.ui.statusFilterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const status = btn.dataset.statusFilter as CompletionFilter | undefined;
+        if (status === "all" || status === "pending" || status === "completed") {
+          this.filter = { ...this.filter, status };
+          this.refreshView();
+        }
+      });
+    });
+
+    this.ui.weightFilterSelect.addEventListener("change", () => {
+      const value = Number(this.ui.weightFilterSelect.value);
+      const weight = value === 0 ? 0 : isValidWeight(value) ? value : 0;
+      this.filter = { ...this.filter, weight };
       this.refreshView();
     });
 
@@ -181,24 +220,76 @@ class ChronosApp {
       }
     });
 
-    // Delegação de eventos nas listas (concluir, editar, excluir)
+    // Delegação de eventos nas listas (concluir, editar rápido, editar, excluir, limpar filtros)
     const listsContainer = document.querySelector(".lists-column");
     listsContainer?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
+
+      if (target.classList.contains("reset-filters-btn")) {
+        this.filter = { status: "all", weight: 0 };
+        this.refreshView();
+        return;
+      }
+
       const card = target.closest<HTMLElement>("[data-task-id]");
       if (!card) return;
 
       const taskId = card.dataset.taskId;
       if (!taskId) return;
 
-      if (target.classList.contains("edit-task-btn")) {
+      if (target.classList.contains("quick-time-btn")) {
+        this.quickEditTaskId = this.quickEditTaskId === taskId ? null : taskId;
+        this.quickEditError = null;
+        this.refreshView();
+        if (this.quickEditTaskId) {
+          const input = document.querySelector<HTMLInputElement>(`#quick-start-${taskId}`);
+          input?.focus();
+        }
+      } else if (target.classList.contains("save-quick-time-btn")) {
+        this.saveQuickTimeEdit(card, taskId);
+      } else if (target.classList.contains("cancel-quick-time-btn")) {
+        this.quickEditTaskId = null;
+        this.quickEditError = null;
+        this.refreshView();
+      } else if (target.classList.contains("edit-task-btn")) {
         const found = this.tasks.find((t) => t.id === taskId);
-        if (found) populateFormForEdit(this.ui, found);
+        if (found) {
+          this.quickEditTaskId = null;
+          this.quickEditError = null;
+          populateFormForEdit(this.ui, found);
+        }
       } else if (target.classList.contains("delete-task-btn")) {
         this.tasks = this.tasks.filter((t) => t.id !== taskId);
         if (this.ui.editingTaskId.value === taskId) {
           resetFormMode(this.ui);
         }
+        if (this.quickEditTaskId === taskId) {
+          this.quickEditTaskId = null;
+          this.quickEditError = null;
+        }
+        this.resetClearAllConfirmation();
+        this.refreshView();
+      }
+    });
+
+    listsContainer?.addEventListener("keydown", (event) => {
+      const keyEvent = event as KeyboardEvent;
+      const target = keyEvent.target as HTMLElement;
+      if (!target.classList.contains("quick-start-input") && !target.classList.contains("quick-end-input")) {
+        return;
+      }
+
+      const card = target.closest<HTMLElement>("[data-task-id]");
+      const taskId = card?.dataset.taskId;
+      if (!card || !taskId) return;
+
+      if (keyEvent.key === "Enter") {
+        keyEvent.preventDefault();
+        this.saveQuickTimeEdit(card, taskId);
+      } else if (keyEvent.key === "Escape") {
+        keyEvent.preventDefault();
+        this.quickEditTaskId = null;
+        this.quickEditError = null;
         this.refreshView();
       }
     });
@@ -291,6 +382,41 @@ class ChronosApp {
     renderDpInspector(this.ui, this.lastSchedule, steps, this.dpActiveStep);
   }
 
+  private resetClearAllConfirmation(): void {
+    this.confirmingClearAll = false;
+    if (this.clearAllConfirmTimer !== null) {
+      window.clearTimeout(this.clearAllConfirmTimer);
+      this.clearAllConfirmTimer = null;
+    }
+    updateClearAllButton(this.ui, this.tasks.length, false);
+  }
+
+  private saveQuickTimeEdit(card: HTMLElement, taskId: string): void {
+    const startInput = card.querySelector<HTMLInputElement>(".quick-start-input");
+    const endInput = card.querySelector<HTMLInputElement>(".quick-end-input");
+    const newStart = startInput?.value ?? "";
+    const newEnd = endInput?.value ?? "";
+
+    if (!isValidTimeString(newStart) || !isValidTimeString(newEnd)) {
+      this.quickEditError = "Preencha horários válidos no formato HH:MM.";
+      this.refreshView();
+      return;
+    }
+
+    if (timeToMinutes(newEnd) <= timeToMinutes(newStart)) {
+      this.quickEditError = "O horário de término deve ser posterior ao início.";
+      this.refreshView();
+      return;
+    }
+
+    this.tasks = this.tasks.map((t) =>
+      t.id === taskId ? { ...t, startTime: newStart, endTime: newEnd } : t
+    );
+    this.quickEditTaskId = null;
+    this.quickEditError = null;
+    this.refreshView();
+  }
+
   private refreshFocusOnly(): void {
     const focus = computeFocusState(this.lastSchedule, this.tasks, new Date());
     renderFocusCard(this.ui, focus);
@@ -302,7 +428,14 @@ class ChronosApp {
     this.lastSchedule = solveWeightedIntervalScheduling(this.tasks);
     const focus = computeFocusState(this.lastSchedule, this.tasks, now);
     renderFocusCard(this.ui, focus);
-    renderScheduleLists(this.ui, this.lastSchedule);
+    syncFilterControls(this.ui, this.filter);
+    updateClearAllButton(this.ui, this.tasks.length, this.confirmingClearAll);
+    renderScheduleLists(this.ui, this.lastSchedule, {
+      filter: this.filter,
+      quickEditTaskId: this.quickEditTaskId,
+      quickEditError: this.quickEditError,
+      totalTaskCount: this.tasks.length,
+    });
 
     if (this.isDpInspectorOpen) {
       this.renderDpInspectorView();
