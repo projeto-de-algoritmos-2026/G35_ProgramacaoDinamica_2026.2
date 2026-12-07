@@ -9,6 +9,24 @@ export interface Task {
   completed: boolean;
 }
 
+export interface TaskInput {
+  title: string;
+  startTime: string;
+  endTime: string;
+  weight: number;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+export interface ScheduledInterval {
+  task: Task;
+  startMinutes: number;
+  endMinutes: number;
+}
+
 export interface RejectedTaskInfo {
   task: Task;
   conflictingWith: Task[];

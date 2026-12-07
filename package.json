@@ -1,0 +1,16 @@
+{
+  "name": "chronos-dp",
+  "version": "1.0.0",
+  "description": "Otimizador inteligente de grade e tarefas com Weighted Interval Scheduling (Programação Dinâmica)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test dist-tests/tests/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
