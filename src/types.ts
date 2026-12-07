@@ -36,6 +36,9 @@ export interface ScheduleResult {
   maxWeight: number;
   selectedTasks: Task[];
   rejectedTasks: RejectedTaskInfo[];
+  sortedTasks: Task[];
+  dpTable: number[];
+  pArray: number[];
 }
 
 export type FocusMode = "in_progress" | "upcoming" | "high_weight_fallback" | "empty";

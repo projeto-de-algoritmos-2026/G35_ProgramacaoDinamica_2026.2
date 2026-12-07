@@ -10,63 +10,9 @@ import {
   showFormError,
   UIElements,
 } from "./ui.js";
-import { FocusState, PriorityWeight, ScheduleResult, Task } from "./types.js";
-
-function toMinutes(hhmm: string): number {
-  const [hours, minutes] = hhmm.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-function overlaps(a: Task, b: Task): boolean {
-  return toMinutes(a.startTime) < toMinutes(b.endTime) && toMinutes(b.startTime) < toMinutes(a.endTime);
-}
-
-/**
- * Fallback provisório do Épico 2 para permitir testar a UI antes do módulo
- * `scheduler.ts` (Épico 1) estar concluído. Quando o Épico 1 ficar pronto,
- * substitua ou importe `solveWeightedIntervalScheduling` de `./scheduler.js`.
- */
-function solveScheduleFallback(tasks: Task[]): ScheduleResult {
-  const sorted = [...tasks].sort((a, b) => {
-    const endDiff = toMinutes(a.endTime) - toMinutes(b.endTime);
-    return endDiff !== 0 ? endDiff : toMinutes(a.startTime) - toMinutes(b.startTime);
-  });
-
-  const selected: Task[] = [];
-  const rejectedIds = new Set<string>();
-
-  for (const task of sorted) {
-    const conflicts = selected.filter((s) => overlaps(s, task));
-    if (conflicts.length === 0) {
-      selected.push(task);
-    } else {
-      const selectedWeight = conflicts.reduce((acc, item) => acc + item.weight, 0);
-      if (task.weight > selectedWeight) {
-        for (const c of conflicts) {
-          const idx = selected.findIndex((s) => s.id === c.id);
-          if (idx !== -1) selected.splice(idx, 1);
-          rejectedIds.add(c.id);
-        }
-        selected.push(task);
-      } else {
-        rejectedIds.add(task.id);
-      }
-    }
-  }
-
-  selected.sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
-
-  const rejectedTasks = sorted
-    .filter((t) => rejectedIds.has(t.id))
-    .map((task) => ({
-      task,
-      conflictingWith: selected.filter((s) => overlaps(s, task)),
-    }));
-
-  const maxWeight = selected.reduce((sum, item) => sum + item.weight, 0);
-
-  return { maxWeight, selectedTasks: selected, rejectedTasks };
-}
+import { FocusState, ScheduleResult, Task } from "./types.js";
+import { solveWeightedIntervalScheduling } from "./scheduler.js";
+import { isValidTimeString, isValidWeight, timeToMinutes } from "./time.js";
 
 function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date): FocusState {
   if (allTasks.length === 0) {
@@ -82,12 +28,12 @@ function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date
 
   // 1. Tarefa da grade ótima em andamento agora
   const currentTask = activeOptimal.find(
-    (t) => toMinutes(t.startTime) <= currentMinutes && currentMinutes < toMinutes(t.endTime)
+    (t) => timeToMinutes(t.startTime) <= currentMinutes && currentMinutes < timeToMinutes(t.endTime)
   );
 
   if (currentTask) {
-    const start = toMinutes(currentTask.startTime);
-    const end = toMinutes(currentTask.endTime);
+    const start = timeToMinutes(currentTask.startTime);
+    const end = timeToMinutes(currentTask.endTime);
     const totalDuration = Math.max(1, end - start);
     const elapsed = currentMinutes - start;
     const remainingMinutes = end - currentMinutes;
@@ -101,9 +47,9 @@ function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date
   }
 
   // 2. Próxima tarefa da grade ótima a iniciar hoje
-  const upcomingTask = activeOptimal.find((t) => toMinutes(t.startTime) > currentMinutes);
+  const upcomingTask = activeOptimal.find((t) => timeToMinutes(t.startTime) > currentMinutes);
   if (upcomingTask) {
-    const diffMinutes = toMinutes(upcomingTask.startTime) - currentMinutes;
+    const diffMinutes = timeToMinutes(upcomingTask.startTime) - currentMinutes;
     const hours = Math.floor(diffMinutes / 60);
     const mins = diffMinutes % 60;
     const eta = hours > 0 ? `Começa em ${hours}h ${mins}min` : `Começa em ${mins} min`;
@@ -118,7 +64,7 @@ function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date
   // 3. Fallback: maior peso pendente (caso todas as janelas já tenham passado)
   const pendingByPriority = [...allTasks]
     .filter((t) => !t.completed)
-    .sort((a, b) => b.weight - a.weight || toMinutes(a.startTime) - toMinutes(b.startTime));
+    .sort((a, b) => b.weight - a.weight || timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
   if (pendingByPriority.length > 0) {
     return {
@@ -153,8 +99,8 @@ class ChronosApp {
     // Seletor de peso 1..5
     this.ui.weightButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        const w = Number(btn.dataset.weight) as PriorityWeight;
-        if ([1, 2, 3, 4, 5].includes(w)) {
+        const w = Number(btn.dataset.weight);
+        if (isValidWeight(w)) {
           setSelectedWeight(this.ui, w);
         }
       });
@@ -229,23 +175,23 @@ class ChronosApp {
       return;
     }
 
-    if (!startTime || !endTime) {
-      showFormError(this.ui, "Preencha os horários de início e término.");
+    if (!isValidTimeString(startTime) || !isValidTimeString(endTime)) {
+      showFormError(this.ui, "Preencha horários válidos de início e término.");
       return;
     }
 
-    if (toMinutes(endTime) <= toMinutes(startTime)) {
+    if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
       showFormError(this.ui, "O horário de término deve ser posterior ao horário de início.");
       this.ui.endTime.focus();
       return;
     }
 
-    if (![1, 2, 3, 4, 5].includes(rawWeight)) {
+    if (!isValidWeight(rawWeight)) {
       showFormError(this.ui, "O peso deve estar entre 1 e 5.");
       return;
     }
 
-    const weight = rawWeight as PriorityWeight;
+    const weight = rawWeight;
     const editingId = this.ui.editingTaskId.value;
 
     if (editingId) {
@@ -270,7 +216,7 @@ class ChronosApp {
   }
 
   private refreshFocusOnly(): void {
-    const schedule = solveScheduleFallback(this.tasks);
+    const schedule = solveWeightedIntervalScheduling(this.tasks);
     const focus = computeFocusState(schedule, this.tasks, new Date());
     renderFocusCard(this.ui, focus);
   }
@@ -278,7 +224,7 @@ class ChronosApp {
   private refreshView(): void {
     const now = new Date();
     renderClock(this.ui, now);
-    const schedule = solveScheduleFallback(this.tasks);
+    const schedule = solveWeightedIntervalScheduling(this.tasks);
     const focus = computeFocusState(schedule, this.tasks, now);
     renderFocusCard(this.ui, focus);
     renderScheduleLists(this.ui, schedule);

@@ -1,5 +1,5 @@
 import { isValidWeight, timeToMinutes } from "./time.js";
-import { ScheduledInterval, Task } from "./types.js";
+import { RejectedTaskInfo, ScheduledInterval, ScheduleResult, Task } from "./types.js";
 
 /**
  * Converte tarefas em intervalos com tempos em minutos, valida invariantes
@@ -96,4 +96,99 @@ export function computeCompatiblePredecessors(
   }
 
   return pArray;
+}
+
+/**
+ * Calcula iterativamente a tabela de Programação Dinâmica DP[0..n]:
+ * - DP[0] = 0
+ * - DP[j] = max(w_j + DP[p[j]], DP[j - 1]), para j = 1..n.
+ *
+ * Complexidade: O(n).
+ */
+export function computeDpTable(
+  sortedIntervals: readonly ScheduledInterval[],
+  pArray: readonly number[]
+): number[] {
+  const n = sortedIntervals.length;
+  const dpTable = new Array<number>(n + 1).fill(0);
+
+  for (let j = 1; j <= n; j++) {
+    const includeWeight = sortedIntervals[j - 1].task.weight + dpTable[pArray[j]];
+    const excludeWeight = dpTable[j - 1];
+    dpTable[j] = Math.max(includeWeight, excludeWeight);
+  }
+
+  return dpTable;
+}
+
+/**
+ * Reconstrói iterativamente (traceback) os índices 0-based das tarefas que
+ * compõem a solução ótima a partir de pArray e dpTable, em ordem cronológica.
+ *
+ * Complexidade: O(n).
+ */
+export function reconstructOptimalIndices(
+  sortedIntervals: readonly ScheduledInterval[],
+  pArray: readonly number[],
+  dpTable: readonly number[]
+): number[] {
+  const selectedIndices: number[] = [];
+  let j = sortedIntervals.length;
+
+  while (j > 0) {
+    const includeWeight = sortedIntervals[j - 1].task.weight + dpTable[pArray[j]];
+    const excludeWeight = dpTable[j - 1];
+
+    if (includeWeight >= excludeWeight) {
+      selectedIndices.push(j - 1);
+      j = pArray[j];
+    } else {
+      j -= 1;
+    }
+  }
+
+  selectedIndices.reverse();
+  return selectedIndices;
+}
+
+function scheduledIntervalsOverlap(a: ScheduledInterval, b: ScheduledInterval): boolean {
+  return a.startMinutes < b.endMinutes && b.startMinutes < a.endMinutes;
+}
+
+/**
+ * Resolve o problema de Weighted Interval Scheduling (Agendamento de Intervalos
+ * Ponderados) em tempo O(n log n) utilizando Ordenação + Busca Binária + DP.
+ */
+export function solveWeightedIntervalScheduling(tasks: readonly Task[]): ScheduleResult {
+  const sortedIntervals = prepareSortedIntervals(tasks);
+  const pArray = computeCompatiblePredecessors(sortedIntervals);
+  const dpTable = computeDpTable(sortedIntervals, pArray);
+  const selectedIndices = reconstructOptimalIndices(sortedIntervals, pArray, dpTable);
+
+  const selectedIndexSet = new Set<number>(selectedIndices);
+  const selectedIntervals = selectedIndices.map((idx) => sortedIntervals[idx]);
+  const selectedTasks = selectedIntervals.map((interval) => interval.task);
+
+  const rejectedIntervals = sortedIntervals
+    .filter((_, idx) => !selectedIndexSet.has(idx))
+    .sort((a, b) => a.startMinutes - b.startMinutes || a.endMinutes - b.endMinutes);
+
+  const rejectedTasks: RejectedTaskInfo[] = rejectedIntervals.map((rejected) => ({
+    task: rejected.task,
+    conflictingWith: selectedIntervals
+      .filter((selected) => scheduledIntervalsOverlap(selected, rejected))
+      .map((selected) => selected.task),
+  }));
+
+  const sortedTasks = sortedIntervals.map((interval) => interval.task);
+  const maxWeight = dpTable[sortedIntervals.length];
+
+  return {
+    maxWeight,
+    selectedTasks,
+    rejectedTasks,
+    sortedTasks,
+    dpTable,
+    pArray,
+  };
 }
