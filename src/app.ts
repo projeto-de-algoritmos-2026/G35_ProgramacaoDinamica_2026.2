@@ -16,9 +16,10 @@ import {
   UIElements,
   updateClearAllButton,
 } from "./ui.js";
-import { CompletionFilter, FocusState, ScheduleResult, Task, TaskFilterState } from "./types.js";
+import { CompletionFilter, FocusState, PriorityWeight, ScheduleResult, Task, TaskFilterState } from "./types.js";
 import { buildDpInspectionSteps, solveWeightedIntervalScheduling } from "./scheduler.js";
-import { isValidTimeString, isValidWeight, timeToMinutes } from "./time.js";
+import { loadTasksFromStorage, saveTasksToStorage } from "./storage.js";
+import { isValidTimeRange, isValidTimeString, isValidWeight, timeToMinutes, validateTaskInput } from "./time.js";
 
 function computeFocusState(schedule: ScheduleResult, allTasks: Task[], now: Date): FocusState {
   if (allTasks.length === 0) {
@@ -102,6 +103,7 @@ class ChronosApp {
 
   constructor() {
     this.ui = getUIElements();
+    this.tasks = loadTasksFromStorage();
     this.bindEvents();
     this.refreshView();
     setInterval(() => {
@@ -145,12 +147,11 @@ class ChronosApp {
         return;
       }
 
-      this.tasks = [];
       this.quickEditTaskId = null;
       this.quickEditError = null;
       this.resetClearAllConfirmation();
       resetFormMode(this.ui);
-      this.refreshView();
+      this.commitTasks([]);
       this.notify("Todas as tarefas foram removidas.");
     });
 
@@ -316,7 +317,7 @@ class ChronosApp {
           populateFormForEdit(this.ui, found);
         }
       } else if (target.classList.contains("delete-task-btn")) {
-        this.tasks = this.tasks.filter((t) => t.id !== taskId);
+        const nextTasks = this.tasks.filter((t) => t.id !== taskId);
         if (this.ui.editingTaskId.value === taskId) {
           resetFormMode(this.ui);
         }
@@ -325,7 +326,7 @@ class ChronosApp {
           this.quickEditError = null;
         }
         this.resetClearAllConfirmation();
-        this.refreshView();
+        this.commitTasks(nextTasks);
       }
     });
 
@@ -359,10 +360,10 @@ class ChronosApp {
       const taskId = card?.dataset.taskId;
       if (!taskId) return;
 
-      this.tasks = this.tasks.map((t) =>
+      const nextTasks = this.tasks.map((t) =>
         t.id === taskId ? { ...t, completed: target.checked } : t
       );
-      this.refreshView();
+      this.commitTasks(nextTasks);
     });
   }
 
@@ -374,36 +375,32 @@ class ChronosApp {
     const endTime = this.ui.endTime.value;
     const rawWeight = Number(this.ui.taskWeight.value);
 
-    if (!title) {
-      showFormError(this.ui, "Informe um título para a atividade.");
-      this.ui.taskTitle.focus();
+    const validation = validateTaskInput({
+      title,
+      startTime,
+      endTime,
+      weight: rawWeight,
+    });
+
+    if (!validation.valid) {
+      showFormError(this.ui, validation.errors[0]);
+      if (!title) {
+        this.ui.taskTitle.focus();
+      } else if (isValidTimeString(startTime) && isValidTimeString(endTime)) {
+        this.ui.endTime.focus();
+      }
       return;
     }
 
-    if (!isValidTimeString(startTime) || !isValidTimeString(endTime)) {
-      showFormError(this.ui, "Preencha horários válidos de início e término.");
-      return;
-    }
-
-    if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-      showFormError(this.ui, "O horário de término deve ser posterior ao horário de início.");
-      this.ui.endTime.focus();
-      return;
-    }
-
-    if (!isValidWeight(rawWeight)) {
-      showFormError(this.ui, "O peso deve estar entre 1 e 5.");
-      return;
-    }
-
-    const weight = rawWeight;
+    const weight = rawWeight as PriorityWeight;
     const editingId = this.ui.editingTaskId.value;
 
     if (editingId) {
-      this.tasks = this.tasks.map((t) =>
+      const nextTasks = this.tasks.map((t) =>
         t.id === editingId ? { ...t, title, startTime, endTime, weight } : t
       );
       resetFormMode(this.ui);
+      this.commitTasks(nextTasks);
       this.notify(`Tarefa "${title}" atualizada.`);
     } else {
       const newTask: Task = {
@@ -414,12 +411,17 @@ class ChronosApp {
         weight,
         completed: false,
       };
-      this.tasks.push(newTask);
+      const nextTasks = [...this.tasks, newTask];
       resetFormMode(this.ui);
       this.ui.taskTitle.focus();
+      this.commitTasks(nextTasks);
       this.notify(`Tarefa "${title}" adicionada à grade.`);
     }
+  }
 
+  private commitTasks(nextTasks: Task[]): void {
+    this.tasks = nextTasks;
+    saveTasksToStorage(this.tasks);
     this.refreshView();
   }
 
@@ -479,18 +481,18 @@ class ChronosApp {
       return;
     }
 
-    if (timeToMinutes(newEnd) <= timeToMinutes(newStart)) {
+    if (!isValidTimeRange(newStart, newEnd)) {
       this.quickEditError = "O horário de término deve ser posterior ao início.";
       this.refreshView();
       return;
     }
 
-    this.tasks = this.tasks.map((t) =>
+    const nextTasks = this.tasks.map((t) =>
       t.id === taskId ? { ...t, startTime: newStart, endTime: newEnd } : t
     );
     this.quickEditTaskId = null;
     this.quickEditError = null;
-    this.refreshView();
+    this.commitTasks(nextTasks);
     this.notify(`Horário atualizado para ${newStart}–${newEnd}.`);
   }
 
