@@ -50,8 +50,22 @@ Dado um conjunto de $n$ intervalos $I = \{1, 2, \dots, n\}$, onde cada intervalo
 
 - **Estrutura & Estilo:** HTML5 Semântico + CSS3 Moderno (Variáveis CSS, Flexbox/Grid, Dark Mode responsivo).
 - **Lógica & Algoritmo:** TypeScript estrito (`strict: true`) modularizado em ES Modules.
-- **Testes Automatizados:** Node.js Test Runner nativo (`node:test` + `node:assert/strict`), incluindo validação contra oráculo de força bruta $O(2^n)$.
+- **Persistência & Backup:** `localStorage` do navegador (`chronosdp.tasks.v1`) + exportação e importação em `.json`.
+- **Testes Automatizados:** Node.js Test Runner nativo (`node:test` + `node:assert/strict`) com 33 testes em 9 suítes, incluindo validação contra oráculo de força bruta $O(2^n)$.
 - **Deploy:** GitHub Actions para **GitHub Pages** e configuração pronta para **Vercel**.
+
+---
+
+## 📸 Capturas de Tela
+
+### Tela Principal — Painel "Foco Agora", Formulário e Grade Ótima
+![Tela principal do ChronosDP](./docs/tela-principal.jpg)
+
+### Timeline Visual do Dia (Aprovadas vs. Conflitantes)
+![Timeline visual do ChronosDP](./docs/timeline.png)
+
+### Modo Didático — Inspetor da Tabela DP Passo a Passo
+![Inspetor da Tabela DP do ChronosDP](./docs/inspetor-dp.jpg)
 
 ---
 
@@ -64,6 +78,10 @@ G35_ProgramacaoDinamica_2026.2/
 │       └── deploy-pages.yml  # CI/CD: typecheck, testes, build e deploy no GitHub Pages
 ├── css/
 │   └── styles.css            # Design system Dark Mode, cards, drawer DP e responsividade
+├── docs/
+│   ├── tela-principal.jpg    # Print da visão principal (Foco Agora, formulário e grade ótima)
+│   ├── timeline.png          # Print da timeline visual do dia
+│   └── inspetor-dp.jpg       # Print do modal didático Inspetor da Tabela DP
 ├── src/
 │   ├── app.ts                # Controlador principal, eventos, atalhos e estado da UI
 │   ├── datasets.ts           # Cenário de exemplo pré-definido (8 tarefas com conflitos WIS)
